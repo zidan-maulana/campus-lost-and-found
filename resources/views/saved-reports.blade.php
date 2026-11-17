@@ -364,9 +364,14 @@
     .saved-empty-desc {
         font-size: 0.825rem;
         color: #64748b;
-        max-width: 320px;
+        max-width: 300px;
         margin-bottom: 1.25rem;
         line-height: 1.45;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .btn-explore-reports {

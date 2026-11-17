@@ -4,14 +4,20 @@ namespace App\Http\Controllers\Admin;
 
 use App\Enums\AbuseReportStatus;
 use App\Http\Controllers\Controller;
+use App\Mail\OtpCodeMail;
 use App\Models\AbuseReport;
 use App\Models\Claim;
 use App\Models\ModerationAction;
 use App\Models\Report;
 use App\Models\User;
 use App\Services\ModerationService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 
 /**
@@ -26,6 +32,143 @@ class AdminDashboardController extends Controller
     {
     }
 
+    public function showLogin(): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            $user = Auth::user();
+            if ($user && $user->isAdmin()) {
+                return redirect()->route('admin.dashboard');
+            }
+        }
+
+        return view('admin.login');
+    }
+
+    public function login(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'string', 'email'],
+            'password' => ['required', 'string'],
+        ], [
+            'email.required' => 'Email administrator wajib diisi.',
+            'password.required' => 'Kata sandi wajib diisi.',
+        ]);
+
+        $user = User::where('email', strtolower(trim($credentials['email'])))->first();
+
+        if (! $user || ! $user->isAdmin()) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'Akun ini tidak memiliki hak akses administrator.']);
+        }
+
+        if (! Auth::attempt(['email' => strtolower(trim($credentials['email'])), 'password' => $credentials['password']], $request->boolean('remember'))) {
+            return back()
+                ->withInput($request->only('email'))
+                ->withErrors(['email' => 'Email atau kata sandi tidak sesuai.']);
+        }
+
+        $request->session()->regenerate();
+        $user->forceFill(['last_seen_at' => now()])->save();
+
+        return redirect()->intended(route('admin.dashboard'));
+    }
+
+    /**
+     * Kirim kode OTP pemulihan kata sandi ke email administrator (BR-02).
+     */
+    public function sendResetOtp(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email'],
+        ], [
+            'email.required' => 'Email administrator wajib diisi.',
+            'email.email' => 'Format email tidak valid.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user || ! $user->isAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Email ini tidak terdaftar sebagai akun administrator.',
+            ], 422);
+        }
+
+        if (! $user->isActive()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun administrator ini sedang ditangguhkan atau tidak aktif.',
+            ], 403);
+        }
+
+        $code = $user->issueEmailOtp(15);
+
+        try {
+            Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+        } catch (\Throwable $e) {
+            Log::warning('Gagal kirim email OTP reset admin ke '.$user->email.': '.$e->getMessage(), [
+                'otp_code' => $code,
+            ]);
+        }
+
+        $request->session()->put('admin_password_reset_email', $user->email);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kode OTP 6-digit berhasil dikirimkan ke email administrator Anda.',
+            'email' => $user->email,
+        ]);
+    }
+
+    /**
+     * Verifikasi kode OTP dan setel kata sandi baru untuk administrator.
+     */
+    public function verifyResetPassword(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'string', 'email'],
+            'otp' => ['required', 'string', 'size:6'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'email.required' => 'Email administrator wajib diisi.',
+            'otp.required' => 'Kode OTP wajib diisi.',
+            'otp.size' => 'Kode OTP harus terdiri dari 6 digit angka.',
+            'password.required' => 'Kata sandi baru wajib diisi.',
+            'password.min' => 'Kata sandi baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
+        ]);
+
+        $email = strtolower(trim($validated['email']));
+        $user = User::where('email', $email)->first();
+
+        if (! $user || ! $user->isAdmin()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun administrator tidak ditemukan.',
+            ], 422);
+        }
+
+        if (! $user->verifyEmailOtp($validated['otp'])) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Kode OTP salah atau sudah kedaluwarsa. Silakan periksa kembali atau kirim ulang kode baru.',
+            ], 422);
+        }
+
+        $user->forceFill([
+            'password' => Hash::make($validated['password']),
+        ])->save();
+
+        $request->session()->forget('admin_password_reset_email');
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Kata sandi administrator berhasil diperbarui! Silakan masuk dengan kata sandi baru.',
+        ]);
+    }
+
     public function index(Request $request): View
     {
         $abuseReports = AbuseReport::query()
@@ -35,25 +178,46 @@ class AdminDashboardController extends Controller
             ->limit(50)
             ->get();
 
+        $userStats = User::query()
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status = 'suspended' THEN 1 ELSE 0 END) as suspended_count
+            ")
+            ->first();
+
+        $reportStats = Report::query()
+            ->selectRaw("
+                COUNT(*) as total,
+                SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) as open_count,
+                SUM(CASE WHEN status = 'hidden' THEN 1 ELSE 0 END) as hidden_count,
+                SUM(CASE WHEN status = 'resolved' THEN 1 ELSE 0 END) as resolved_count,
+                SUM(CASE WHEN type = 'found' THEN 1 ELSE 0 END) as found_count,
+                SUM(CASE WHEN type = 'lost' THEN 1 ELSE 0 END) as lost_count,
+                SUM(CASE WHEN type = 'found' AND status = 'open' THEN 1 ELSE 0 END) as found_open_count,
+                SUM(CASE WHEN type = 'found' AND status = 'in_handover' THEN 1 ELSE 0 END) as found_handover_count,
+                SUM(CASE WHEN type = 'lost' AND status = 'open' THEN 1 ELSE 0 END) as lost_open_count
+            ")
+            ->first();
+
         return view('admin.dashboard', [
             'viewer' => $request->user(),
             'abuseReports' => $abuseReports,
             'adminData' => $this->dashboardPayload($abuseReports),
             'overview' => $this->overviewPayload(),
             'stats' => [
-                'users' => User::count(),
-                'suspended' => User::where('status', 'suspended')->count(),
-                'reports_total' => Report::count(),
-                'reports_open' => Report::where('status', 'open')->count(),
-                'reports_hidden' => Report::where('status', 'hidden')->count(),
+                'users' => (int) ($userStats->total ?? 0),
+                'suspended' => (int) ($userStats->suspended_count ?? 0),
+                'reports_total' => (int) ($reportStats->total ?? 0),
+                'reports_open' => (int) ($reportStats->open_count ?? 0),
+                'reports_hidden' => (int) ($reportStats->hidden_count ?? 0),
                 'claims_active' => Claim::whereIn('status', ['submitted', 'in_handover'])->count(),
                 'abuse_pending' => $abuseReports->count(),
-                'reports_found' => Report::where('type', 'found')->count(),
-                'reports_lost' => Report::where('type', 'lost')->count(),
-                'reports_found_open' => Report::where('type', 'found')->where('status', 'open')->count(),
-                'reports_found_handover' => Report::where('type', 'found')->where('status', 'in_handover')->count(),
-                'reports_lost_open' => Report::where('type', 'lost')->where('status', 'open')->count(),
-                'reports_resolved' => Report::where('status', 'resolved')->count(),
+                'reports_found' => (int) ($reportStats->found_count ?? 0),
+                'reports_lost' => (int) ($reportStats->lost_count ?? 0),
+                'reports_found_open' => (int) ($reportStats->found_open_count ?? 0),
+                'reports_found_handover' => (int) ($reportStats->found_handover_count ?? 0),
+                'reports_lost_open' => (int) ($reportStats->lost_open_count ?? 0),
+                'reports_resolved' => (int) ($reportStats->resolved_count ?? 0),
             ],
             'recentActions' => ModerationAction::query()
                 ->with(['admin', 'targetUser'])

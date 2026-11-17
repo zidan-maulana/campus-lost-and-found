@@ -27,7 +27,7 @@
     <!-- ===========================================================================
          2. ALERT / EXCEPTION CALLOUT BANNER (Clean Triage Alert)
          =========================================================================== -->
-    <div id="overview-alert-banner" class="p-3.5 rounded-2xl bg-[#fffcf5] border border-[#fef0c7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#92400e] shadow-2xs">
+    <div id="overview-alert-banner" class="p-3.5 rounded-2xl bg-[#fffcf5] border border-[#fef0c7] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-[#92400e] shadow-2xs" style="{{ ($stats['abuse_pending'] ?? 0) > 0 ? '' : 'display: none;' }}">
         <div class="flex items-center gap-2.5 min-w-0">
             <div class="w-6 h-6 rounded-full bg-[#fef3c7] flex items-center justify-center shrink-0">
                 <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-700"></i>
@@ -1004,32 +1004,48 @@
     </div>
 </div>
 
-<!-- Modal 4: Pengaturan Akun Admin -->
+<!-- Modal 4: Profil Akun Admin -->
 <div id="modal-admin-settings" class="fixed inset-0 z-50 bg-black/40 backdrop-blur-xs flex items-center justify-center p-4 hidden">
-    <div class="w-full max-w-md bg-white rounded-xl shadow-xl border border-[#eaecf0] overflow-hidden">
-        <div class="p-4 border-b border-[#eaecf0] flex items-center justify-between">
-            <h3 class="font-bold text-sm text-[#111827]">Pengaturan Akun Administrator</h3>
-            <button type="button" onclick="closeAdminSettingsModal()" class="text-[#9ca3af] hover:text-[#111827]">
+    <div class="w-full max-w-sm bg-white rounded-2xl shadow-xl border border-[#eaecf0] overflow-hidden">
+        <div class="p-4 border-b border-[#eaecf0] flex items-center justify-between bg-[#f8fafc]">
+            <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-full bg-[#e0f2fe] text-[#0c559c] font-bold text-xs flex items-center justify-center">
+                    {{ strtoupper(substr(auth()->user()->name ?? 'A', 0, 1)) }}
+                </div>
+                <div>
+                    <h3 class="font-bold text-sm text-[#111827]">Akun Administrator</h3>
+                    <p class="text-[11px] text-[#6b7280]">Sesi aktif pengelola FindUMB</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeAdminSettingsModal()" class="text-[#9ca3af] hover:text-[#111827] p-1 rounded-lg">
                 <i data-lucide="x" class="w-4 h-4"></i>
             </button>
         </div>
-        <form onsubmit="saveAdminSettings(event)" class="p-5 space-y-3 text-xs">
-            <div class="space-y-1">
-                <label for="settings-admin-name" class="font-semibold text-[#111827]">Nama Tampilan</label>
-                <input type="text" id="settings-admin-name" required value="Biro Kemahasiswaan UMB" class="w-full p-2 bg-white border border-[#eaecf0] rounded-lg text-[#111827]">
-            </div>
-            <div class="space-y-1">
-                <label for="settings-admin-email" class="font-semibold text-[#111827]">Email Admin</label>
-                <input type="email" id="settings-admin-email" required value="admin.lostfound@mercubuana.ac.id" class="w-full p-2 bg-white border border-[#eaecf0] rounded-lg text-[#111827]">
-            </div>
-            <div class="pt-3 border-t border-[#eaecf0] flex items-center justify-between gap-2">
-                <button type="button" onclick="handleAdminSignOut()" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-medium cursor-pointer">Keluar Mode Admin</button>
-                <div class="flex items-center gap-2">
-                    <button type="button" onclick="closeAdminSettingsModal()" class="px-3 py-1.5 rounded-lg border border-[#eaecf0] text-[#374151] hover:bg-[#f9fafb] cursor-pointer">Batal</button>
-                    <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-[#1572b8] hover:bg-[#0f5791] text-white font-semibold shadow-2xs transition-colors cursor-pointer">Simpan Perubahan</button>
+
+        <div class="p-5 space-y-3.5 text-xs">
+            <div class="p-3.5 rounded-xl bg-[#f8fafc] border border-[#eaecf0] space-y-2.5">
+                <div>
+                    <span class="text-[11px] font-medium text-[#64748b]">Nama Administrator</span>
+                    <p class="text-xs font-semibold text-[#0f172a] mt-0.5" id="modal-display-name">{{ auth()->user()->name ?? 'Administrator' }}</p>
+                </div>
+                <div class="pt-2 border-t border-[#eaecf0]">
+                    <span class="text-[11px] font-medium text-[#64748b]">Email Terdaftar</span>
+                    <p class="text-xs font-semibold text-[#0f172a] mt-0.5" id="modal-display-email">{{ auth()->user()->email ?? '-' }}</p>
+                </div>
+                <div class="pt-2 border-t border-[#eaecf0] flex items-center justify-between">
+                    <span class="text-[11px] font-medium text-[#64748b]">Hak Akses / Peran</span>
+                    <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold bg-[#e0f2fe] text-[#0369a1]">Administrator Sistem</span>
                 </div>
             </div>
-        </form>
+
+            <div class="pt-2 flex items-center justify-between gap-2">
+                <button type="button" onclick="handleAdminSignOut()" class="px-3 py-2 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-semibold transition-colors cursor-pointer flex items-center gap-1.5">
+                    <i data-lucide="log-out" class="w-3.5 h-3.5"></i>
+                    <span>Keluar Sesi Admin</span>
+                </button>
+                <button type="button" onclick="closeAdminSettingsModal()" class="px-4 py-2 rounded-xl border border-[#eaecf0] text-[#374151] hover:bg-[#f9fafb] text-xs font-medium cursor-pointer transition-colors">Tutup</button>
+            </div>
+        </div>
     </div>
 </div>
 <!-- Modal 5: Detail & Verifikasi Laporan Civitas -->
@@ -1256,11 +1272,41 @@
         document.getElementById('stat-suspended-users').textContent = suspendedUsers.length;
 
         const sidebarBadge = document.getElementById('sidebar-abuse-badge');
-        if (sidebarBadge) sidebarBadge.textContent = pendingAbuse.length;
+        const railAbuseDot = document.getElementById('sidebar-rail-abuse-dot');
+        if (sidebarBadge) {
+            if (pendingAbuse.length > 0) {
+                sidebarBadge.textContent = pendingAbuse.length;
+                sidebarBadge.style.display = 'inline-flex';
+                if (railAbuseDot) railAbuseDot.classList.add('has-notif');
+            } else {
+                sidebarBadge.textContent = '';
+                sidebarBadge.style.display = 'none';
+                if (railAbuseDot) railAbuseDot.classList.remove('has-notif');
+            }
+        }
+
         const reportsCount = document.getElementById('sidebar-reports-count');
-        if (reportsCount) reportsCount.textContent = reports.length;
+        const railReportsDot = document.getElementById('sidebar-rail-reports-dot');
+        const reportsNeedingAction = reports.filter(r => r.status === 'in_handover' || r.status === 'submitted').length;
+        if (reportsCount) {
+            if (reportsNeedingAction > 0) {
+                reportsCount.textContent = reportsNeedingAction;
+                reportsCount.style.display = 'inline-flex';
+                if (railReportsDot) railReportsDot.classList.add('has-notif');
+            } else {
+                reportsCount.textContent = '';
+                reportsCount.style.display = 'none';
+                if (railReportsDot) railReportsDot.classList.remove('has-notif');
+            }
+        }
+
         const notifDot = document.getElementById('header-notif-indicator');
         if (notifDot) notifDot.style.display = pendingAbuse.length > 0 ? 'block' : 'none';
+
+        const banner = document.getElementById('overview-alert-banner');
+        if (banner) {
+            banner.style.display = pendingAbuse.length > 0 ? 'flex' : 'none';
+        }
     }
 
             function renderOverviewDashboard() {
@@ -2215,18 +2261,8 @@
     }
 
     function saveAdminSettings(e) {
-        e.preventDefault();
-        const name = document.getElementById('settings-admin-name').value.trim();
-        const email = document.getElementById('settings-admin-email').value.trim();
-        if (!name || !email) return;
-
-        const nameEl = document.getElementById('admin-user-display-name');
-        if (nameEl) nameEl.textContent = name;
-        const emailEl = document.getElementById('admin-user-display-email');
-        if (emailEl) emailEl.textContent = email;
-
+        if (e) e.preventDefault();
         closeAdminSettingsModal();
-        showAdminToast('Profil administrator diperbarui.');
     }
 
     function openAdminCreateReportModal() {

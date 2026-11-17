@@ -58,9 +58,9 @@ Route::get('/report/{report}', [ReportPageController::class, 'show'])->name('rep
 
 Route::middleware('guest')->group(function () {
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login'])->name('login.post');
+    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register'])->name('register.post');
+    Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register.post');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -165,7 +165,18 @@ Route::prefix('api')->name('api.')->group(function () {
 |--------------------------------------------------------------------------
 */
 
-Route::middleware(['auth', 'verified', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+Route::get('/admin/login', [AdminDashboardController::class, 'showLogin'])->name('admin.login');
+Route::post('/admin/login', [AdminDashboardController::class, 'login'])
+    ->middleware('throttle:10,1')
+    ->name('admin.login.post');
+Route::post('/admin/forgot-password/otp', [AdminDashboardController::class, 'sendResetOtp'])
+    ->middleware('throttle:5,1')
+    ->name('admin.forgot.otp');
+Route::post('/admin/forgot-password/reset', [AdminDashboardController::class, 'verifyResetPassword'])
+    ->middleware('throttle:10,1')
+    ->name('admin.forgot.reset');
+
+Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/', [AdminDashboardController::class, 'index'])->name('dashboard');
     Route::post('/users', [AdminDashboardController::class, 'storeAdmin'])->name('users.store');
     Route::get('/reports/{report}', [AdminDashboardController::class, 'showReport'])->name('report');

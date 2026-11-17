@@ -70,6 +70,24 @@ class PagesSmokeTest extends TestCase
         $this->get('/report/found')->assertOk();
     }
 
+    public function test_halaman_messages_tidak_menampilkan_badge_nol_dan_menampilkan_5_percakapan_saat_kosong(): void
+    {
+        $user = User::factory()->create();
+        $this->actingAs($user);
+
+        $response = $this->get('/messages')->assertOk();
+
+        // Tidak boleh ada teks hardcoded "Menampilkan 5 Percakapan" saat daftar chat kosong
+        $response->assertDontSee('Menampilkan 5 Percakapan');
+
+        // Pesan empty state harus tampil
+        $response->assertSee('Belum ada percakapan. Percakapan muncul setelah ada klaim atas laporan Anda atau klaim yang Anda ajukan.');
+
+        // Badge counter tidak boleh menampilkan angka dummy 5 di HTML awal saat data kosong
+        $response->assertDontSee('id="messages-dropdown-badge">5<', false);
+        $response->assertDontSee('id="dropdown-count-all">5<', false);
+    }
+
     public function test_jembatan_api_dimuat_di_layout(): void
     {
         $this->get('/')

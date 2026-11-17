@@ -72,10 +72,10 @@ class DumpSqlCommand extends Command
 
         file_put_contents($path, $out);
 
-        $this->info('');
-        $this->info('Selesai: '.$path);
-        $this->info('Tabel: '.count($tables).' | Baris: '.$total);
-        $this->info('Ukuran: '.round(filesize($path) / 1024, 1).' KB');
+        $this->components->info('Ekspor basis data selesai: '.$path);
+        $this->components->twoColumnDetail('Tabel', (string) count($tables));
+        $this->components->twoColumnDetail('Total Baris', (string) $total);
+        $this->components->twoColumnDetail('Ukuran File', round(filesize($path) / 1024, 1).' KB');
 
         return self::SUCCESS;
     }

@@ -539,8 +539,13 @@
         font-size: 0.8rem;
         color: var(--text-muted);
         line-height: 1.45;
-        max-width: 270px;
+        max-width: 290px;
         margin-bottom: 1.25rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .empty-reset-btn {

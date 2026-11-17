@@ -1,14 +1,7 @@
 @echo off
-REM ===================================================================
-REM  Setup lingkungan Campus Lost & Found (FindUMB) - Windows
-REM  Klik 2x file ini, atau jalankan dari CMD.
-REM  Akan minta izin Administrator otomatis.
-REM ===================================================================
+REM Setup lingkungan Campus Lost & Found (FindUMB) - Windows
 
-echo.
-echo ===============================================
-echo   SETUP LINGKUNGAN FINDUMB
-echo ===============================================
+echo [*] Setup Lingkungan FindUMB (Windows)
 echo.
 
 REM Cek hak administrator
@@ -22,7 +15,5 @@ if %errorLevel% neq 0 (
 powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup-windows.ps1"
 
 echo.
-echo ===============================================
-echo   SELESAI - tekan tombol apa saja untuk keluar
-echo ===============================================
+echo [OK] Setup selesai - tekan tombol apa saja untuk keluar.
 pause >nul

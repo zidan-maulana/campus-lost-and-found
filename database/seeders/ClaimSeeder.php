@@ -70,13 +70,14 @@ class ClaimSeeder extends Seeder
         }
 
         // Penemu (Ahmad) sudah mengonfirmasi; menunggu konfirmasi Siti.
-        HandoverConfirmation::create([
-            'claim_id' => $claim2->id,
-            'user_id' => $ahmad->id,
-            'confirmed_at' => now()->subHours(1),
-            'created_at' => now()->subHours(1),
-            'updated_at' => now()->subHours(1),
-        ]);
+        HandoverConfirmation::updateOrCreate(
+            ['claim_id' => $claim2->id, 'user_id' => $ahmad->id],
+            [
+                'confirmed_at' => now()->subHours(1),
+                'created_at' => now()->subHours(1),
+                'updated_at' => now()->subHours(1),
+            ]
+        );
 
         // --- 3) Klaim ditolak: Cincin Emas (Dinda -> Ahmad) ---
         $claim3 = $this->claim(

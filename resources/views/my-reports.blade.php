@@ -385,9 +385,14 @@
     .empty-desc {
         font-size: 0.8rem;
         color: #64748b;
-        max-width: 280px;
+        max-width: 290px;
         line-height: 1.45;
         margin-bottom: 1.25rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .btn-empty-action {
@@ -1109,8 +1114,8 @@
         <div class="empty-icon-circle">
             <i data-lucide="folder-search"></i>
         </div>
-        <h3 class="empty-title">Belum Ada Laporan</h3>
-        <p class="empty-desc">Anda belum memiliki laporan pada kategori ini. Laporan barang yang Anda buat akan muncul di sini.</p>
+        <h3 class="empty-title">Belum Ada Laporan Masuk</h3>
+        <p class="empty-desc">Belum ada laporan barang yang dibuat. Laporan barang Anda akan muncul di sini.</p>
         <a href="{{ route('report.lost') }}" class="btn-empty-action">
             <i data-lucide="plus"></i>
             <span>Buat Laporan Baru</span>

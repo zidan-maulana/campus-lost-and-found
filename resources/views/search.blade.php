@@ -87,11 +87,11 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 36px;
-        height: 36px;
-        background: #f0f7ff;
-        border: 1px solid rgba(21, 114, 184, 0.16);
-        border-radius: 10px;
+        width: 32px;
+        height: 32px;
+        background: transparent !important;
+        border: none !important;
+        border-radius: 8px;
         color: var(--primary);
         cursor: pointer;
         transition: var(--transition);
@@ -99,23 +99,26 @@
         user-select: none;
         padding: 0;
         flex-shrink: 0;
+        box-shadow: none !important;
     }
 
     .btn-month-filter:hover, .btn-month-filter:active {
-        background: #e0f0fe;
-        border-color: rgba(21, 114, 184, 0.28);
+        background: transparent !important;
+        border: none !important;
         color: var(--primary-dark, #0d5a94);
+        box-shadow: none !important;
     }
 
     .btn-month-filter.active {
-        background: #dbeafe;
-        border-color: rgba(21, 114, 184, 0.35);
+        background: transparent !important;
+        border: none !important;
         color: var(--primary);
+        box-shadow: none !important;
     }
 
     .btn-month-filter svg, .btn-month-filter .lucide {
-        width: 17px;
-        height: 17px;
+        width: 18px;
+        height: 18px;
         stroke-width: 2.1;
         color: var(--primary);
         stroke: var(--primary);
@@ -125,6 +128,7 @@
     .btn-month-filter:hover svg, .btn-month-filter:hover .lucide {
         color: var(--primary-dark, #0d5a94);
         stroke: var(--primary-dark, #0d5a94);
+        transform: scale(1.08);
     }
 
     .btn-month-filter.active svg, .btn-month-filter.active .lucide {
@@ -135,8 +139,8 @@
     /* Small dot badge to indicate active filter on calendar icon */
     .month-active-dot {
         position: absolute;
-        top: 5px;
-        right: 5px;
+        top: 3px;
+        right: 3px;
         width: 7px;
         height: 7px;
         background-color: var(--primary);
@@ -784,8 +788,13 @@
         font-size: 0.8rem;
         color: #64748b;
         line-height: 1.45;
-        max-width: 280px;
+        max-width: 290px;
         margin-bottom: 1.25rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .empty-reset-btn {
@@ -1053,6 +1062,13 @@
             font-size: 0.7rem;
             font-weight: 700;
             line-height: 1;
+        }
+
+        .category-option-count:empty,
+        .category-option-count.is-zero,
+        .dropdown-filter-badge:empty,
+        .dropdown-filter-badge.is-zero {
+            display: none !important;
         }
 
         /* Hide Horizontal Category Chips on Desktop */
@@ -1498,7 +1514,7 @@
                     title="Filter Kategori">
                 <span class="dropdown-btn-content">
                     <span class="dropdown-filter-text" id="category-dropdown-label">Semua Kategori</span>
-                    <span class="dropdown-filter-badge" id="category-dropdown-badge">10</span>
+                    <span class="dropdown-filter-badge" id="category-dropdown-badge" style="display: none;"></span>
                 </span>
                 <i data-lucide="chevron-down" class="dropdown-chevron-icon" id="category-dropdown-chevron"></i>
             </button>
@@ -1512,7 +1528,7 @@
                         <span class="category-option-label">Semua Kategori</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-all">10</span>
+                        <span class="category-option-count" id="category-count-all" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1522,7 +1538,7 @@
                         <span class="category-option-label">Elektronik</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-elektronik">3</span>
+                        <span class="category-option-count" id="category-count-elektronik" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1532,7 +1548,7 @@
                         <span class="category-option-label">Tas &amp; Dompet</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-tas">2</span>
+                        <span class="category-option-count" id="category-count-tas" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1542,7 +1558,7 @@
                         <span class="category-option-label">Dokumen &amp; KTM</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-dokumen">2</span>
+                        <span class="category-option-count" id="category-count-dokumen" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1552,7 +1568,7 @@
                         <span class="category-option-label">Pakaian</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-pakaian">1</span>
+                        <span class="category-option-count" id="category-count-pakaian" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1562,7 +1578,7 @@
                         <span class="category-option-label">Kunci</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-kunci">1</span>
+                        <span class="category-option-count" id="category-count-kunci" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1572,7 +1588,7 @@
                         <span class="category-option-label">Aksesoris</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-aksesoris">2</span>
+                        <span class="category-option-count" id="category-count-aksesoris" style="display: none;"></span>
                     </div>
                 </button>
 
@@ -1582,7 +1598,7 @@
                         <span class="category-option-label">Lainnya</span>
                     </div>
                     <div class="category-option-right">
-                        <span class="category-option-count" id="category-count-lainnya">0</span>
+                        <span class="category-option-count" id="category-count-lainnya" style="display: none;"></span>
                     </div>
                 </button>
             </div>
@@ -2515,21 +2531,41 @@
     function updateCategoryDropdownUI() {
         const counts = getCategoryCounts();
         
-        // Update individual option count badges in the menu
+        // Update individual option count badges in the menu (Jangan tampilkan indikator angka 0 jika tidak ada barang)
         Object.keys(counts).forEach(cat => {
             const badgeEl = document.getElementById(`category-count-${cat}`);
             if (badgeEl) {
-                badgeEl.textContent = counts[cat];
+                const count = Number(counts[cat]) || 0;
+                if (count > 0) {
+                    badgeEl.textContent = count;
+                    badgeEl.style.display = 'inline-flex';
+                    badgeEl.classList.remove('is-zero');
+                } else {
+                    badgeEl.textContent = '';
+                    badgeEl.style.display = 'none';
+                    badgeEl.classList.add('is-zero');
+                }
             }
         });
 
-        // Update main dropdown button label and badge
+        // Update main dropdown button label and badge (Sembunyikan badge jika 0)
         const currentMeta = CATEGORY_MAP[currentCategoryFilter] || CATEGORY_MAP['all'];
         const labelEl = document.getElementById('category-dropdown-label');
         const badgeEl = document.getElementById('category-dropdown-badge');
 
         if (labelEl) labelEl.textContent = currentMeta.label;
-        if (badgeEl) badgeEl.textContent = counts[currentCategoryFilter] !== undefined ? counts[currentCategoryFilter] : counts['all'];
+        if (badgeEl) {
+            const currentCount = Number(counts[currentCategoryFilter] !== undefined ? counts[currentCategoryFilter] : counts['all']) || 0;
+            if (currentCount > 0) {
+                badgeEl.textContent = currentCount;
+                badgeEl.style.display = 'inline-flex';
+                badgeEl.classList.remove('is-zero');
+            } else {
+                badgeEl.textContent = '';
+                badgeEl.style.display = 'none';
+                badgeEl.classList.add('is-zero');
+            }
+        }
 
         // Update selected state in dropdown menu items
         document.querySelectorAll('.category-filter-option').forEach(item => {
@@ -2726,6 +2762,20 @@
         if (visibleCount === 0) {
             container.style.display = 'none';
             emptyState.style.display = 'flex';
+
+            const emptyTitle = emptyState.querySelector('.empty-title');
+            const emptyDesc = emptyState.querySelector('.empty-desc');
+            const isFilterActive = (currentStatusFilter !== 'all' || currentCategoryFilter !== 'all' || currentMonthFilter !== 'all' || currentQuery !== '');
+
+            if (emptyTitle && emptyDesc) {
+                if (isFilterActive) {
+                    emptyTitle.textContent = 'Tidak Ada Laporan yang Cocok';
+                    emptyDesc.textContent = 'Barang yang Anda cari belum ditemukan. Coba gunakan kata kunci lain atau ubah filter.';
+                } else {
+                    emptyTitle.textContent = 'Belum Ada Laporan Masuk';
+                    emptyDesc.textContent = 'Saat ini belum ada laporan barang hilang atau temuan yang masuk dari civitas kampus.';
+                }
+            }
         } else {
             container.style.display = 'flex';
             emptyState.style.display = 'none';

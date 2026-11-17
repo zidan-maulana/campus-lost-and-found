@@ -856,6 +856,121 @@
         transform: translateX(-50%) translateY(0);
     }
 
+    /* Empty State for Home (When no reports exist yet) - Sesuai Acuan Gambar 3 */
+    .home-empty-section {
+        width: 100%;
+        margin-top: 0.5rem;
+    }
+
+    .home-empty-meta-row {
+        margin-top: 0.5rem;
+        margin-bottom: 0.75rem;
+        display: flex;
+        align-items: center;
+    }
+
+    .home-empty-count-label {
+        font-size: 0.85rem;
+        font-weight: 600;
+        color: #64748b;
+        letter-spacing: -0.01em;
+    }
+
+    .home-empty-card {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        padding: 3rem 1.5rem;
+        background: #ffffff;
+        border: 1px dashed var(--border-subtle);
+        border-radius: 20px;
+        box-shadow: 0 1px 3px rgba(15, 23, 42, 0.02);
+        max-width: 540px;
+        margin: 0 auto;
+        box-sizing: border-box;
+        width: 100%;
+    }
+
+    .home-empty-card .empty-mascot-box {
+        width: 110px;
+        height: 110px;
+        margin-bottom: 1.25rem;
+    }
+
+    .home-empty-card .empty-mascot-img {
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        filter: drop-shadow(0 4px 10px rgba(15, 23, 42, 0.1));
+    }
+
+    .home-empty-card .empty-title {
+        font-family: var(--font-heading);
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: #0f172a;
+        margin: 0 0 0.5rem 0;
+    }
+
+    .home-empty-card .empty-desc {
+        font-family: var(--font-main);
+        font-size: 0.825rem;
+        color: #64748b;
+        line-height: 1.45;
+        max-width: 290px;
+        margin: 0 0 1.35rem 0;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .home-empty-card .empty-reset-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--primary);
+        color: #ffffff;
+        border: none !important;
+        outline: none !important;
+        text-decoration: none;
+        font-family: var(--font-main);
+        font-size: 0.85rem;
+        font-weight: 600;
+        padding: 0.65rem 1.6rem;
+        border-radius: var(--radius-pill);
+        cursor: pointer;
+        transition: var(--transition);
+        box-shadow: 0 2px 8px rgba(21, 114, 184, 0.25);
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
+    .home-empty-card .empty-reset-btn:hover {
+        background: var(--primary-dark);
+        transform: translateY(-1px);
+        box-shadow: 0 4px 12px rgba(21, 114, 184, 0.35);
+        border: none !important;
+        outline: none !important;
+    }
+
+    .home-empty-card .empty-reset-btn:focus,
+    .home-empty-card .empty-reset-btn:active {
+        border: none !important;
+        outline: none !important;
+        box-shadow: 0 2px 8px rgba(21, 114, 184, 0.35);
+    }
+
+    /* Tampilan Empty State Beranda hanya ada pada Mobile, sembunyikan di Desktop */
+    @media (min-width: 768px) {
+        .home-empty-section {
+            display: none !important;
+        }
+    }
+
     /* Responsive Desktop Breakpoints for Home (min-width: 768px & min-width: 1024px) */
     @media (min-width: 768px) {
         .home-container {
@@ -1974,6 +2089,23 @@
         <!-- Tombol Lihat Semua Laporan di bagian bawah -->
         <div class="bottom-view-all-wrap">
             <a href="{{ route('search') }}" class="bottom-view-all-btn">Lihat Semua Laporan</a>
+        </div>
+    </section>
+    @else
+    <!-- Friendly Empty State (Hanya Tampil di Mobile saat Belum Ada Laporan) Sesuai Referensi Gambar 3 -->
+    <section class="home-empty-section">
+        <div class="home-empty-card">
+            <div class="empty-mascot-box">
+                <picture>
+                    <source srcset="{{ asset('images/mascot.webp') }}" type="image/webp">
+                    <img src="{{ asset('images/mascot.png') }}" alt="Maskot UMBFind" class="empty-mascot-img" width="105" height="105" loading="lazy">
+                </picture>
+            </div>
+            <h3 class="empty-title">Belum Ada Laporan Masuk</h3>
+            <p class="empty-desc">Saat ini belum ada laporan barang hilang atau temuan yang masuk dari civitas kampus.</p>
+            <button type="button" class="empty-reset-btn" onclick="openReportModal()" id="btn-home-empty-report">
+                Laporkan Barang
+            </button>
         </div>
     </section>
     @endif

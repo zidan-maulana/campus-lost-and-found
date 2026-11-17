@@ -18,6 +18,10 @@ class UserSeeder extends Seeder
     {
         $users = [
             [
+                'name' => 'Muhammad Isya Zidan Maulana', 'email' => 'isya.zidan2005@gmail.com',
+                'nim' => '415201200', 'role' => UserRole::Admin,
+            ],
+            [
                 'name' => 'Admin FindUMB', 'email' => 'admin@mercubuana.ac.id',
                 'nim' => null, 'role' => UserRole::Admin,
             ],

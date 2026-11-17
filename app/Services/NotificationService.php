@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Enums\ClaimStatus;
 use App\Models\AppNotification;
 use App\Models\Claim;
 use App\Models\User;

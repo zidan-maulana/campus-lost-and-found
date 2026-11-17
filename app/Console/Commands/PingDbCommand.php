@@ -20,12 +20,11 @@ class PingDbCommand extends Command
         $host = $config['host'] ?? null;
         $persistent = (bool) ($config['options'][\PDO::ATTR_PERSISTENT] ?? false);
 
-        $this->info('=== Latency database ===');
-        $this->line('Driver     : '.$driver);
-        $this->line('Host       : '.($host ?: '-'));
-        $this->line('DB         : '.$name);
-        $this->line('Persistent : '.($persistent ? 'ya' : 'tidak'));
-        $this->line('');
+        $this->components->info('FindUMB Database Latency Benchmark');
+        $this->components->twoColumnDetail('Driver', (string) $driver);
+        $this->components->twoColumnDetail('Host', (string) ($host ?: '-'));
+        $this->components->twoColumnDetail('Database', (string) $name);
+        $this->components->twoColumnDetail('Persistent', $persistent ? 'Yes' : 'No');
 
         $n = max(1, (int) $this->option('n'));
 

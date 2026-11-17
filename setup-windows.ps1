@@ -1,9 +1,5 @@
-# ===========================================================================
-#  Setup lingkungan Campus Lost & Found (FindUMB) - Windows
-#  Jalankan di PowerShell sebagai Administrator:
-#     Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass -Force
-#     .\setup-windows.ps1
-# ===========================================================================
+# Setup lingkungan FindUMB (Windows)
+# Jalankan di PowerShell: .\setup-windows.ps1
 
 $ErrorActionPreference = "Stop"
 
@@ -12,56 +8,46 @@ function Ok($m)   { Write-Host "[OK] $m" -ForegroundColor Green }
 function Warn($m) { Write-Host "[!] $m" -ForegroundColor Yellow }
 function Fail($m) { Write-Host "[X] $m" -ForegroundColor Red }
 
-Info "Mulai setup lingkungan FindUMB..."
+Info "Memulai setup lingkungan FindUMB..."
 
-# ---------------------------------------------------------------------------
 # 1. Cek winget
-# ---------------------------------------------------------------------------
 if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-    Fail "winget tidak ditemukan. Install 'App Installer' dari Microsoft Store dulu."
+    Fail "winget tidak ditemukan. Install 'App Installer' dari Microsoft Store terlebih dahulu."
     exit 1
 }
 Ok "winget tersedia"
 
-# ---------------------------------------------------------------------------
 # 2. Install Git
-# ---------------------------------------------------------------------------
 if (Get-Command git -ErrorAction SilentlyContinue) {
     Ok "Git sudah terpasang ($(git --version))"
 } else {
-    Info "Install Git..."
+    Info "Menginstal Git..."
     winget install --id Git.Git -e --source winget --accept-package-agreements --accept-source-agreements
-    Ok "Git selesai diinstall"
+    Ok "Git selesai diinstal"
 }
 
-# ---------------------------------------------------------------------------
-# 3. Install PHP 8.3 (thread-safe, kompatibel kalau nanti pakai Apache)
-# ---------------------------------------------------------------------------
+# 3. Install PHP 8.3
 $phpInstalled = Get-Command php -ErrorAction SilentlyContinue
 if ($phpInstalled) {
     $ver = (php -r "echo PHP_VERSION;")
     Ok "PHP sudah terpasang: $ver"
 } else {
-    Info "Install PHP 8.3..."
+    Info "Menginstal PHP 8.3..."
     winget install --id PHP.PHP.8.3 -e --source winget --accept-package-agreements --accept-source-agreements
-    Ok "PHP selesai diinstall"
+    Ok "PHP selesai diinstal"
 }
 
-# Muat ulang PATH supaya php langsung kebaca di sesi ini
+# Muat ulang PATH
 $env:Path = [System.Environment]::GetEnvironmentVariable("Path","Machine") + ";" +
             [System.Environment]::GetEnvironmentVariable("Path","User")
 
 if (-not (Get-Command php -ErrorAction SilentlyContinue)) {
-    Warn "php belum ada di PATH sesi ini."
-    Warn "Tutup PowerShell, buka baru, lalu jalankan ulang script ini."
-    Warn "Atau tambahkan manual folder PHP ke PATH (System Properties > Environment Variables)."
+    Warn "PHP belum terdaftar di PATH sesi ini. Buka PowerShell baru atau tambahkan folder PHP ke PATH."
     exit 1
 }
 Ok "PHP terdeteksi: $((php -r 'echo PHP_VERSION;'))"
 
-# ---------------------------------------------------------------------------
 # 4. Siapkan php.ini + aktifkan ekstensi wajib
-# ---------------------------------------------------------------------------
 Info "Menyiapkan php.ini..."
 
 $phpDir = Split-Path (Get-Command php).Source -Parent
@@ -117,9 +103,7 @@ if ($changed.Count -gt 0) {
     Ok "Semua ekstensi sudah aktif"
 }
 
-# ---------------------------------------------------------------------------
 # 5. Verifikasi ekstensi kritis
-# ---------------------------------------------------------------------------
 Info "Verifikasi ekstensi..."
 $loaded = php -m
 $critical = @("pdo_pgsql","pgsql","curl","fileinfo","mbstring","openssl")
@@ -130,15 +114,12 @@ foreach ($c in $critical) {
 
 if ($missing.Count -gt 0) {
     Fail "Ekstensi belum aktif: $($missing -join ', ')"
-    Warn "Coba tutup & buka PowerShell baru, lalu cek: php -m"
-    Warn "Kalau masih gagal, pastikan baris extension=$($missing[0]) ada di $iniPath"
+    Warn "Coba tutup & buka PowerShell baru, lalu periksa: php -m"
 } else {
     Ok "Semua ekstensi wajib aktif: $($critical -join ', ')"
 }
 
-# ---------------------------------------------------------------------------
-# 6. Install Composer (tidak tersedia di winget, jadi ambil composer.phar)
-# ---------------------------------------------------------------------------
+# 6. Install Composer
 Info "Menyiapkan Composer..."
 
 $composerDir = Join-Path $env:LOCALAPPDATA "composer"
@@ -156,12 +137,11 @@ if (Test-Path $composerPhar) {
         Ok "composer.phar terunduh"
     } catch {
         Fail "Gagal download composer.phar: $_"
-        Warn "Download manual dari https://getcomposer.org/download/ lalu simpan ke $composerDir"
         exit 1
     }
 }
 
-# Buat wrapper 'composer.bat' supaya bisa dipanggil sebagai 'composer'
+# Buat wrapper composer.bat
 $composerBat = Join-Path $composerDir "composer.bat"
 Set-Content -Path $composerBat -Encoding ASCII -Value "@echo off`r`nphp `"%~dp0composer.phar`" %*"
 
@@ -174,23 +154,17 @@ if ($userPath -notlike "*$composerDir*") {
 
 Ok "Composer siap: $((php $composerPhar --version))"
 
-# ---------------------------------------------------------------------------
 # 7. Ringkasan
-# ---------------------------------------------------------------------------
 Write-Host ""
-Write-Host "===========================================" -ForegroundColor Cyan
-Write-Host " SETUP SELESAI" -ForegroundColor Green
-Write-Host "===========================================" -ForegroundColor Cyan
+Ok "Setup FindUMB Berhasil Selesai"
 Write-Host " PHP      : $(php -r 'echo PHP_VERSION;')"
 Write-Host " php.ini  : $iniPath"
 Write-Host " Composer : $composerPhar"
 Write-Host " Git      : $(git --version)"
 Write-Host ""
-Write-Host "Langkah berikutnya (tutup & buka PowerShell baru dulu):" -ForegroundColor Yellow
+Write-Host "Langkah berikutnya:" -ForegroundColor Yellow
 Write-Host "   cd `"$PSScriptRoot`""
 Write-Host "   composer install"
 Write-Host "   copy .env.example .env"
 Write-Host "   php artisan key:generate"
 Write-Host "   php artisan serve"
-Write-Host ""
-Write-Host "Jangan lupa isi kredensial Supabase di .env (DB_* dan SUPABASE_*)" -ForegroundColor Yellow

@@ -13,7 +13,7 @@ return [
 
     'campus_email_domains' => array_values(array_filter(array_map(
         'trim',
-        explode(',', (string) env('CAMPUS_EMAIL_DOMAINS', 'mercubuana.ac.id'))
+        explode(',', (string) env('CAMPUS_EMAIL_DOMAINS', 'mercubuana.ac.id,student.mercubuana.ac.id'))
     ))),
 
     // Enum lokasi kampus sesuai docs/API_CONTRACT.md §3 (CampusLocation).

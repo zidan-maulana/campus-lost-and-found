@@ -31,7 +31,7 @@ class AuthController extends Controller
         }
 
         return view('auth.login', [
-            // `mode` dipakai view front-end (satu file untuk login & daftar).
+            'domains' => config('findumb.campus_email_domains', []),
             'mode' => 'login',
         ]);
     }
@@ -72,7 +72,7 @@ class AuthController extends Controller
             return redirect()->route('home');
         }
 
-        return view('auth.register', [
+        return view('auth.login', [
             'domains' => config('findumb.campus_email_domains', []),
             'mode' => 'register',
         ]);

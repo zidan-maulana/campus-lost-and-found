@@ -29,13 +29,13 @@ class HomeController extends Controller
         // query terpisah yang mengulang 3 query eager-load yang sama.
         $featured = $recent->take(5);
 
-        // Dua hitungan digabung jadi satu query (portabel Postgres & SQLite).
+        // Tiga hitungan digabung jadi satu query agregat (portabel Postgres & SQLite).
         $row = Report::query()
             ->selectRaw(
-                "sum(case when type = 'lost' then 1 else 0 end) as total_lost,
-                 sum(case when type = 'found' then 1 else 0 end) as total_found"
+                "sum(case when type = 'lost' and status in ('open', 'in_handover') then 1 else 0 end) as total_lost,
+                 sum(case when type = 'found' and status in ('open', 'in_handover') then 1 else 0 end) as total_found,
+                 sum(case when status = 'resolved' then 1 else 0 end) as total_resolved"
             )
-            ->listed()
             ->first();
 
         $counts = [
@@ -43,7 +43,7 @@ class HomeController extends Controller
             'found' => (int) ($row->total_found ?? 0),
         ];
 
-        $resolved = Report::query()->where('status', 'resolved')->count();
+        $resolved = (int) ($row->total_resolved ?? 0);
 
         return view('welcome', [
             'viewer' => $viewer,

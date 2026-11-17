@@ -142,6 +142,11 @@
         color: var(--primary-dark);
     }
 
+    .segment-badge-count:empty,
+    .segment-badge-count.is-zero {
+        display: none !important;
+    }
+
     /* 3. Results Count Meta Row */
     .messages-meta-row {
         display: flex;
@@ -388,8 +393,13 @@
         font-size: 0.8rem;
         color: #64748b;
         line-height: 1.45;
-        max-width: 280px;
+        max-width: 290px;
         margin-bottom: 1.25rem;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .empty-reset-btn {
@@ -1309,26 +1319,39 @@
         </button>
     </div>
 
+    @php
+        $totalConvs = count($conversations ?? []);
+        $activeConvs = 0;
+        $completedConvs = 0;
+        foreach (($conversations ?? []) as $c) {
+            if (!empty($c['is_active'])) {
+                $activeConvs++;
+            } elseif (($c['status'] ?? '') === 'completed') {
+                $completedConvs++;
+            }
+        }
+    @endphp
+
     <!-- 2. Segmented Status Filter Pill -->
     <div class="messages-segmented-track" role="tablist">
         <button type="button" class="messages-segment-pill active" data-filter="all" onclick="setMessagesStatusFilter('all', this)" role="tab" aria-selected="true">
             <span>Semua</span>
-            <span class="segment-badge-count" id="count-pill-all">5</span>
+            <span class="segment-badge-count {{ $totalConvs === 0 ? 'is-zero' : '' }}" id="count-pill-all" style="{{ $totalConvs === 0 ? 'display: none;' : '' }}">{{ $totalConvs > 0 ? $totalConvs : '' }}</span>
         </button>
         <button type="button" class="messages-segment-pill" data-filter="active" onclick="setMessagesStatusFilter('active', this)" role="tab" aria-selected="false">
             <span style="white-space: nowrap;">Klaim Aktif</span>
-            <span class="segment-badge-count" id="count-pill-active">3</span>
+            <span class="segment-badge-count {{ $activeConvs === 0 ? 'is-zero' : '' }}" id="count-pill-active" style="{{ $activeConvs === 0 ? 'display: none;' : '' }}">{{ $activeConvs > 0 ? $activeConvs : '' }}</span>
         </button>
         <button type="button" class="messages-segment-pill" data-filter="completed" onclick="setMessagesStatusFilter('completed', this)" role="tab" aria-selected="false">
             <span>Selesai</span>
-            <span class="segment-badge-count" id="count-pill-completed">2</span>
+            <span class="segment-badge-count {{ $completedConvs === 0 ? 'is-zero' : '' }}" id="count-pill-completed" style="{{ $completedConvs === 0 ? 'display: none;' : '' }}">{{ $completedConvs > 0 ? $completedConvs : '' }}</span>
         </button>
     </div>
 
     <!-- 3. Results Meta Row -->
-    <div class="messages-meta-row">
-        <span class="messages-count-text" id="messages-count-label">Menampilkan 5 Percakapan</span>
-        <button type="button" class="btn-clear-msg-filters" id="btn-reset-msg-filters" onclick="resetAllMessagesFilter()">Reset Filter</button>
+    <div class="messages-meta-row" id="messages-meta-row" style="{{ $totalConvs === 0 ? 'display: none;' : '' }}">
+        <span class="messages-count-text" id="messages-count-label" style="{{ $totalConvs === 0 ? 'display: none;' : '' }}">{{ $totalConvs > 0 ? ('Menampilkan ' . $totalConvs . ' Percakapan') : '' }}</span>
+        <button type="button" class="btn-clear-msg-filters" id="btn-reset-msg-filters" onclick="resetAllMessagesFilter()" style="display: none;">Reset Filter</button>
     </div>
 
     <!-- 4. Conversations List (Vertical Stack) -->
@@ -1388,8 +1411,8 @@
                 <img src="{{ asset('images/mascot.png') }}" alt="Maskot UMBFind" class="empty-mascot-img" width="105" height="105" loading="lazy">
             </picture>
         </div>
-        <h3 class="empty-title">Tidak Ada Percakapan yang Cocok</h3>
-        <p class="empty-desc">Tidak ditemukan riwayat pesan dengan kata kunci tersebut. Coba gunakan nama civitas atau barang lain.</p>
+        <h3 class="empty-title">Belum Ada Pesan Masuk</h3>
+        <p class="empty-desc">Belum ada riwayat percakapan atau klaim barang yang sedang berlangsung.</p>
         <button type="button" class="empty-reset-btn" id="btn-reset-empty-messages" onclick="resetAllMessagesFilter()">
             Reset Pencarian
         </button>
@@ -1641,6 +1664,7 @@
         });
 
         updateCounts();
+        applyMessagesFilter();
         applyStoredUnreadStateToCards();
 
         // Listen for storage changes across tabs or window updates
@@ -1790,6 +1814,20 @@
         showToast('Filter percakapan direset.');
     }
 
+    function setBadgeCount(element, count) {
+        if (!element) return;
+        const num = Number(count) || 0;
+        if (num > 0) {
+            element.textContent = num;
+            element.style.display = '';
+            element.classList.remove('is-zero');
+        } else {
+            element.textContent = '';
+            element.style.display = 'none';
+            element.classList.add('is-zero');
+        }
+    }
+
     // Update Counts across Mobile Pills and Desktop Dropdown
     function updateCounts() {
         const allCards = document.querySelectorAll('#conversations-container .conversation-card');
@@ -1804,22 +1842,14 @@
         });
 
         // Mobile pills counts
-        const pillAll = document.getElementById('count-pill-all');
-        const pillActive = document.getElementById('count-pill-active');
-        const pillCompleted = document.getElementById('count-pill-completed');
-
-        if (pillAll) pillAll.textContent = totalAll;
-        if (pillActive) pillActive.textContent = totalActive;
-        if (pillCompleted) pillCompleted.textContent = totalCompleted;
+        setBadgeCount(document.getElementById('count-pill-all'), totalAll);
+        setBadgeCount(document.getElementById('count-pill-active'), totalActive);
+        setBadgeCount(document.getElementById('count-pill-completed'), totalCompleted);
 
         // Desktop dropdown option counts
-        const dropAll = document.getElementById('dropdown-count-all');
-        const dropActive = document.getElementById('dropdown-count-active');
-        const dropCompleted = document.getElementById('dropdown-count-completed');
-
-        if (dropAll) dropAll.textContent = totalAll;
-        if (dropActive) dropActive.textContent = totalActive;
-        if (dropCompleted) dropCompleted.textContent = totalCompleted;
+        setBadgeCount(document.getElementById('dropdown-count-all'), totalAll);
+        setBadgeCount(document.getElementById('dropdown-count-active'), totalActive);
+        setBadgeCount(document.getElementById('dropdown-count-completed'), totalCompleted);
 
         updateDropdownBadge();
     }
@@ -1835,7 +1865,7 @@
         } else if (currentMessagesFilter === 'completed') {
             count = Array.from(allCards).filter(c => c.getAttribute('data-filter') === 'completed').length;
         }
-        badgeEl.textContent = count;
+        setBadgeCount(badgeEl, count);
     }
 
     // 5. Apply Filter & Search Logic
@@ -1843,11 +1873,28 @@
         const container = document.getElementById('conversations-container');
         const emptyState = document.getElementById('messages-empty-state');
         const countLabel = document.getElementById('messages-count-label');
+        const metaRow = document.getElementById('messages-meta-row');
         const resetBtn = document.getElementById('btn-reset-msg-filters');
 
         const cards = Array.from(document.querySelectorAll('#conversations-container .conversation-card'));
-        let visibleCount = 0;
+        const totalCards = cards.length;
 
+        // Jika kondisi chat kosong (tidak ada percakapan sama sekali)
+        if (totalCards === 0) {
+            if (countLabel) {
+                countLabel.textContent = '';
+                countLabel.style.display = 'none';
+            }
+            if (metaRow) {
+                metaRow.style.display = 'none';
+            }
+            if (resetBtn) {
+                resetBtn.style.display = 'none';
+            }
+            return;
+        }
+
+        let visibleCount = 0;
         cards.forEach(card => {
             const filterType = card.getAttribute('data-filter');
             const name = card.getAttribute('data-name') || '';
@@ -1864,21 +1911,51 @@
             }
         });
 
+        const isFiltered = (currentMessagesFilter !== 'all' || currentMessagesQuery !== '');
+
         if (countLabel) {
-            countLabel.textContent = `Menampilkan ${visibleCount} Percakapan`;
+            if (visibleCount > 0) {
+                countLabel.textContent = `Menampilkan ${visibleCount} Percakapan`;
+                countLabel.style.display = '';
+            } else {
+                countLabel.textContent = '';
+                countLabel.style.display = 'none';
+            }
+        }
+
+        if (metaRow) {
+            if (visibleCount > 0) {
+                metaRow.style.display = 'flex';
+            } else if (isFiltered) {
+                metaRow.style.display = 'flex';
+            } else {
+                metaRow.style.display = 'none';
+            }
         }
 
         if (visibleCount === 0) {
             container.style.display = 'none';
             emptyState.style.display = 'flex';
+
+            const emptyTitle = emptyState.querySelector('.empty-title');
+            const emptyDesc = emptyState.querySelector('.empty-desc');
+
+            if (emptyTitle && emptyDesc) {
+                if (isFiltered) {
+                    emptyTitle.textContent = 'Tidak Ada Percakapan yang Cocok';
+                    emptyDesc.textContent = 'Tidak ditemukan riwayat pesan dengan kata kunci pencarian tersebut.';
+                } else {
+                    emptyTitle.textContent = 'Belum Ada Pesan Masuk';
+                    emptyDesc.textContent = 'Belum ada riwayat percakapan atau klaim barang yang sedang berlangsung.';
+                }
+            }
         } else {
             container.style.display = 'flex';
             emptyState.style.display = 'none';
         }
 
-        const isFiltered = (currentMessagesFilter !== 'all' || currentMessagesQuery !== '');
         if (resetBtn) {
-            resetBtn.style.display = isFiltered ? 'inline-block' : 'none';
+            resetBtn.style.display = (isFiltered && totalCards > 0) ? 'inline-block' : 'none';
         }
     }
 

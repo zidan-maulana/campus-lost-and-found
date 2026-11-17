@@ -63,8 +63,7 @@
             margin: 0;
             padding: 0;
             min-height: 100vh;
-            background: radial-gradient(ellipse at 50% 15%, rgba(255, 255, 255, 0.28) 0%, transparent 60%),
-                        linear-gradient(180deg, #106ec2 0%, #197fce 32%, #38a5ea 62%, #75c6f6 82%, #bfe5fd 94%, #f1f9ff 100%);
+            background: #f1f5f9;
             display: flex;
             align-items: center;
             justify-content: center;
@@ -76,41 +75,16 @@
             overflow-x: hidden;
         }
 
-        /* Subtle ambient cloud/glow shapes in background (clean, no 3D) */
-        .ambient-glow-1 {
-            position: absolute;
-            top: 5%;
-            left: 8%;
-            width: 320px;
-            height: 320px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.25) 0%, transparent 70%);
-            pointer-events: none;
-            filter: blur(40px);
-        }
-
-        .ambient-glow-2 {
-            position: absolute;
-            bottom: 8%;
-            right: 6%;
-            width: 380px;
-            height: 380px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(255, 255, 255, 0.35) 0%, transparent 70%);
-            pointer-events: none;
-            filter: blur(50px);
-        }
-
         /* Main Auth Card Container (Clean, Elegant, Rounded 26px) */
         .auth-card {
             position: relative;
             z-index: 10;
             width: 100%;
-            max-width: 380px;
+            max-width: 400px;
             background: #ffffff;
             border-radius: 26px;
-            box-shadow: 0 20px 48px -12px rgba(12, 72, 123, 0.2), 0 4px 16px rgba(0, 0, 0, 0.04);
-            border: 1px solid rgba(255, 255, 255, 0.95);
+            box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+            border: 1px solid #e2e8f0;
             padding: 2rem 1.85rem;
             box-sizing: border-box;
             transition: all 0.25s ease;
@@ -335,6 +309,51 @@
             text-decoration: underline;
         }
 
+        .auth-input-row {
+            display: flex;
+            gap: 0.65rem;
+            width: 100%;
+        }
+
+        .auth-terms-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            font-size: 0.775rem;
+            color: #475569;
+            margin: 0.2rem 0 0.35rem;
+            line-height: 1.45;
+            cursor: pointer;
+            text-align: left;
+            user-select: none;
+        }
+
+        .auth-terms-input {
+            width: 16px;
+            height: 16px;
+            margin-top: 1.5px;
+            accent-color: #1572b8;
+            cursor: pointer;
+            flex-shrink: 0;
+            border-radius: 4px;
+        }
+
+        .auth-terms-text {
+            flex: 1;
+        }
+
+        .auth-input-hint {
+            font-size: 0.72rem;
+            color: #64748b;
+            margin-top: -0.35rem;
+            margin-bottom: 0.15rem;
+            padding-left: 0.25rem;
+            text-align: left;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
         /* Primary Submit Button */
         .auth-submit-btn {
             width: 100%;
@@ -486,9 +505,17 @@
 </head>
 <body>
 
-    <!-- Soft ambient background glows -->
-    <div class="ambient-glow-1"></div>
-    <div class="ambient-glow-2"></div>
+    @php
+        $isRegisterMode = ($mode ?? 'login') === 'register' 
+            || $errors->has('name') 
+            || $errors->has('nim') 
+            || $errors->has('phone') 
+            || $errors->has('terms') 
+            || $errors->has('password_confirmation')
+            || old('nim') 
+            || old('phone')
+            || old('terms');
+    @endphp
 
     <!-- Centered Modern Auth Card (Sesuai Referensi Acuan) -->
     <div class="auth-card">
@@ -501,11 +528,7 @@
                 </svg>
             </a>
             <h1 class="auth-title" id="auth-main-title">
-                @if(($mode ?? 'login') === 'register')
-                    Daftar Akun
-                @else
-                    Selamat Datang
-                @endif
+                {{ $isRegisterMode ? 'Daftar Akun' : 'Selamat Datang' }}
             </h1>
         </div>
 
@@ -513,19 +536,19 @@
         <div class="auth-segmented-wrap">
             <div class="auth-segmented-pill" role="tablist">
                 <button type="button" 
-                        class="auth-segment-btn {{ ($mode ?? 'login') === 'login' ? 'active' : '' }}" 
+                        class="auth-segment-btn {{ !$isRegisterMode ? 'active' : '' }}" 
                         id="tab-btn-login" 
                         onclick="switchAuthTab('login')" 
                         role="tab" 
-                        aria-selected="{{ ($mode ?? 'login') === 'login' ? 'true' : 'false' }}">
+                        aria-selected="{{ !$isRegisterMode ? 'true' : 'false' }}">
                     Masuk
                 </button>
                 <button type="button" 
-                        class="auth-segment-btn {{ ($mode ?? 'login') === 'register' ? 'active' : '' }}" 
+                        class="auth-segment-btn {{ $isRegisterMode ? 'active' : '' }}" 
                         id="tab-btn-register" 
                         onclick="switchAuthTab('register')" 
                         role="tab" 
-                        aria-selected="{{ ($mode ?? 'login') === 'register' ? 'true' : 'false' }}">
+                        aria-selected="{{ $isRegisterMode ? 'true' : 'false' }}">
                     Daftar
                 </button>
             </div>
@@ -553,7 +576,7 @@
               method="POST" 
               action="{{ route('login.post') }}" 
               class="auth-form" 
-              style="display: {{ ($mode ?? 'login') === 'login' ? 'flex' : 'none' }};">
+              style="display: {{ !$isRegisterMode ? 'flex' : 'none' }};">
             @csrf
 
             <!-- Alamat Email -->
@@ -611,24 +634,6 @@
             <button type="submit" class="auth-submit-btn">
                 Masuk
             </button>
-
-            <!-- Divider Atau -->
-            <div class="auth-divider">
-                <span class="auth-divider-line"></span>
-                <span class="auth-divider-text">Atau</span>
-                <span class="auth-divider-line"></span>
-            </div>
-
-            <!-- Masuk dengan Google -->
-            <a href="javascript:void(0)" onclick="demoGoogleAuth()" class="auth-social-btn">
-                <svg class="auth-google-icon" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.35 24 12 24z"/>
-                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                </svg>
-                <span>Masuk dengan Google</span>
-            </a>
         </form>
 
         <!-- Form 2: Mode Daftar (Register) -->
@@ -636,7 +641,7 @@
               method="POST" 
               action="{{ route('register.post') }}" 
               class="auth-form" 
-              style="display: {{ ($mode ?? 'login') === 'register' ? 'flex' : 'none' }};">
+              style="display: {{ $isRegisterMode ? 'flex' : 'none' }};">
             @csrf
 
             <!-- Nama Lengkap -->
@@ -654,6 +659,34 @@
                        autocomplete="name">
             </div>
 
+            <!-- NIM (Nomor Induk Mahasiswa) -->
+            <div class="auth-input-group">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="4" width="18" height="16" rx="2"></rect>
+                    <line x1="7" y1="8" x2="13" y2="8"></line>
+                    <line x1="7" y1="12" x2="17" y2="12"></line>
+                </svg>
+                <input type="text" 
+                       name="nim" 
+                       value="{{ old('nim') }}" 
+                       class="auth-input" 
+                       placeholder="Masukkan NIM (41520xxxxx)" 
+                       autocomplete="off">
+            </div>
+
+            <!-- No. WhatsApp -->
+            <div class="auth-input-group">
+                <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+                </svg>
+                <input type="tel" 
+                       name="phone" 
+                       value="{{ old('phone') }}" 
+                       class="auth-input" 
+                       placeholder="No. WhatsApp (08xxxxxxxxxx)" 
+                       autocomplete="tel">
+            </div>
+
             <!-- Alamat Email Kampus -->
             <div class="auth-input-group">
                 <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
@@ -664,10 +697,13 @@
                        name="email" 
                        value="{{ old('email') }}" 
                        class="auth-input" 
-                       placeholder="Masukkan alamat email (@mercubuana.ac.id)" 
+                       placeholder="Masukkan email kampus (@mercubuana.ac.id)" 
                        required 
                        autocomplete="email">
             </div>
+            @if(!empty($domains))
+                <div class="auth-input-hint">Domain resmi: mercubuana.ac.id & student</div>
+            @endif
 
             <!-- Kata Sandi Baru -->
             <div class="auth-input-group">
@@ -679,7 +715,7 @@
                        name="password" 
                        id="register-password-input" 
                        class="auth-input has-toggle" 
-                       placeholder="Buat kata sandi baru" 
+                       placeholder="Buat kata sandi baru (min. 8 karakter)" 
                        required 
                        autocomplete="new-password">
                 <button type="button" 
@@ -718,28 +754,16 @@
                 </button>
             </div>
 
+            <!-- Checkbox Syarat & Ketentuan -->
+            <label class="auth-terms-label">
+                <input type="checkbox" name="terms" value="1" {{ old('terms') ? 'checked' : '' }} required class="auth-terms-input">
+                <span class="auth-terms-text">Saya menyetujui aturan penggunaan dan kebijakan privasi FindUMB.</span>
+            </label>
+
             <!-- Tombol Daftar -->
             <button type="submit" class="auth-submit-btn">
                 Daftar Sekarang
             </button>
-
-            <!-- Divider Atau -->
-            <div class="auth-divider">
-                <span class="auth-divider-line"></span>
-                <span class="auth-divider-text">Atau</span>
-                <span class="auth-divider-line"></span>
-            </div>
-
-            <!-- Daftar dengan Google -->
-            <a href="javascript:void(0)" onclick="demoGoogleAuth()" class="auth-social-btn">
-                <svg class="auth-google-icon" viewBox="0 0 24 24">
-                    <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z"/>
-                    <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.35 24 12 24z"/>
-                    <path fill="#FBBC05" d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.99 0 12s.45 3.82 1.25 5.42l4.03-3.15z"/>
-                    <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.35 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z"/>
-                </svg>
-                <span>Daftar dengan Google</span>
-            </a>
         </form>
 
     </div>
@@ -782,6 +806,15 @@
             }
         }
 
+        window.addEventListener('popstate', () => {
+            const path = window.location.pathname;
+            if (path.includes('register')) {
+                switchAuthTab('register');
+            } else {
+                switchAuthTab('login');
+            }
+        });
+
         // Toggle password visibility (show/hide)
         function togglePasswordVisibility(inputId, toggleBtn) {
             const input = document.getElementById(inputId);
@@ -804,19 +837,6 @@
                     </svg>
                 `;
             }
-        }
-
-        // Instant demo Google authentication for preview convenience
-        function demoGoogleAuth() {
-            const emailInput = document.querySelector('input[name="email"]');
-            if (emailInput && !emailInput.value) {
-                emailInput.value = 'fauzi.mahasiswa@student.mercubuana.ac.id';
-            }
-            const passInput = document.getElementById('login-password-input');
-            if (passInput && !passInput.value) {
-                passInput.value = 'password123';
-            }
-            document.getElementById('form-login').submit();
         }
     </script>
 </body>

@@ -7,6 +7,12 @@
     <meta name="theme-color" content="#1e40af">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="UMBFind">
+    <meta name="mobile-web-app-capable" content="yes">
+
+    <link rel="icon" type="image/webp" href="{{ asset('images/logo.webp') }}">
+    <link rel="apple-touch-icon" href="{{ asset('images/icons/icon-192x192.png') }}">
+    <link rel="manifest" href="{{ asset('manifest.json') }}">
 
     <title>@yield('title', 'UMBFind — Campus Lost & Found Universitas Mercu Buana')</title>
 
@@ -1799,6 +1805,13 @@
                 color: #ffffff !important;
             }
 
+            .dropdown-filter-badge:empty,
+            .dropdown-filter-badge.is-zero,
+            .option-count:empty,
+            .option-count.is-zero {
+                display: none !important;
+            }
+
             /* Desktop Centered Modals (transform from mobile bottom sheet to sleek center modal) */
             .modal-overlay {
                 align-items: center;
@@ -2307,6 +2320,19 @@
 
                     <div class="header-actions">
                         @if(request()->routeIs('messages') || request()->is('messages*'))
+                            @php
+                                $headerConvs = isset($conversations) && is_iterable($conversations) ? $conversations : [];
+                                $hTotal = count($headerConvs);
+                                $hActive = 0;
+                                $hCompleted = 0;
+                                foreach ($headerConvs as $hc) {
+                                    if (!empty($hc['is_active'])) {
+                                        $hActive++;
+                                    } elseif (($hc['status'] ?? '') === 'completed') {
+                                        $hCompleted++;
+                                    }
+                                }
+                            @endphp
                             <!-- Dropdown Option Button (Menggantikan Icon Notif & Akun pada Pesan Masuk) -->
                             <div class="messages-filter-dropdown-wrapper" id="messages-filter-dropdown-wrapper">
                                 <button type="button" 
@@ -2317,7 +2343,7 @@
                                         onclick="toggleMessagesFilterDropdown(event)">
                                     <span class="dropdown-btn-content">
                                         <span class="dropdown-filter-text" id="messages-dropdown-label">Semua</span>
-                                        <span class="dropdown-filter-badge" id="messages-dropdown-badge">5</span>
+                                        <span class="dropdown-filter-badge {{ $hTotal === 0 ? 'is-zero' : '' }}" id="messages-dropdown-badge" style="{{ $hTotal === 0 ? 'display: none;' : '' }}">{{ $hTotal > 0 ? $hTotal : '' }}</span>
                                     </span>
                                     <i data-lucide="chevron-down" class="dropdown-chevron-icon" id="messages-dropdown-chevron"></i>
                                 </button>
@@ -2335,7 +2361,7 @@
                                             <span class="option-label">Semua</span>
                                         </div>
                                         <div class="filter-option-right">
-                                            <span class="option-count" id="dropdown-count-all">5</span>
+                                            <span class="option-count {{ $hTotal === 0 ? 'is-zero' : '' }}" id="dropdown-count-all" style="{{ $hTotal === 0 ? 'display: none;' : '' }}">{{ $hTotal > 0 ? $hTotal : '' }}</span>
                                         </div>
                                     </button>
 
@@ -2351,7 +2377,7 @@
                                             <span class="option-label">Klaim Aktif</span>
                                         </div>
                                         <div class="filter-option-right">
-                                            <span class="option-count count-active" id="dropdown-count-active">3</span>
+                                            <span class="option-count count-active {{ $hActive === 0 ? 'is-zero' : '' }}" id="dropdown-count-active" style="{{ $hActive === 0 ? 'display: none;' : '' }}">{{ $hActive > 0 ? $hActive : '' }}</span>
                                         </div>
                                     </button>
 
@@ -2367,7 +2393,7 @@
                                             <span class="option-label">Selesai</span>
                                         </div>
                                         <div class="filter-option-right">
-                                            <span class="option-count count-completed" id="dropdown-count-completed">2</span>
+                                            <span class="option-count count-completed {{ $hCompleted === 0 ? 'is-zero' : '' }}" id="dropdown-count-completed" style="{{ $hCompleted === 0 ? 'display: none;' : '' }}">{{ $hCompleted > 0 ? $hCompleted : '' }}</span>
                                         </div>
                                     </button>
                                 </div>
@@ -2457,7 +2483,9 @@
                                 <circle cx="12" cy="10.5" r="0.8" fill="currentColor"/>
                                 <circle cx="16.5" cy="10.5" r="0.8" fill="currentColor"/>
                             </svg>
-                            <span class="badge-notification-dot" id="bottom-nav-messages-dot" style="top: -2px; right: -2px;"></span>
+                            @if (($navCounts['messages'] ?? 0) > 0)
+                                <span class="badge-notification-dot" id="bottom-nav-messages-dot" style="top: -2px; right: -2px;"></span>
+                            @endif
                         </div>
                         <span>Pesan</span>
                     </a>
@@ -2816,6 +2844,13 @@
                 const unread = {{ (int) ($navCounts['notifications'] ?? 0) }};
                 headerDot.style.display = unread > 0 ? 'block' : 'none';
             }
+
+            // Indikator pesan pada bottom nav hanya tampil jika ada pesan masuk / riwayat aktif
+            const messagesDot = document.getElementById('bottom-nav-messages-dot');
+            if (messagesDot) {
+                const unreadMessages = {{ (int) ($navCounts['messages'] ?? 0) }};
+                messagesDot.style.display = unreadMessages > 0 ? 'block' : 'none';
+            }
         });
     </script>
     @stack('scripts')
@@ -2829,5 +2864,12 @@
         window.FindUMB_CATEGORIES = @json(\App\Models\ItemCategory::cachedSlugMap());
     </script>
     <script src="{{ asset('js/findumb-api.js') }}?v={{ filemtime(public_path('js/findumb-api.js')) }}"></script>
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js').catch(() => {});
+            });
+        }
+    </script>
 </body>
 </html>

@@ -30,8 +30,7 @@ class SwitchDbCommand extends Command
 
     public function handle(): int
     {
-        $this->info('=== Pindah database FindUMB ke project Supabase baru ===');
-        $this->line('');
+        $this->components->info('FindUMB Database Migration & Switcher');
 
         $host = $this->option('host') ?: $this->ask('Host pooler (contoh: aws-0-ap-southeast-1.pooler.supabase.com)');
         $port = $this->option('port') ?: '5432';

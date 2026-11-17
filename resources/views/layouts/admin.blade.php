@@ -584,7 +584,7 @@
             border: 1.5px solid #ffffff;
         }
 
-        .admin-layout-wrapper.sidebar-collapsed .sidebar-rail-notif-dot {
+        .admin-layout-wrapper.sidebar-collapsed .sidebar-rail-notif-dot.has-notif {
             display: block;
         }
 
@@ -758,11 +758,11 @@
                             <div class="sidebar-item-left">
                                 <div class="sidebar-item-icon" style="position: relative;">
                                     <i data-lucide="compass"></i>
-                                    <span class="sidebar-rail-notif-dot"></span>
+                                    <span class="sidebar-rail-notif-dot" id="sidebar-rail-reports-dot"></span>
                                 </div>
                                 <span class="sidebar-item-label">Kelola Laporan</span>
                             </div>
-                            <span id="sidebar-reports-count" class="sidebar-badge-counter sidebar-badge-notif">28</span>
+                            <span id="sidebar-reports-count" class="sidebar-badge-counter sidebar-badge-notif" style="display: none;"></span>
                         </a>
 
                         <!-- Aduan & Moderasi -->
@@ -770,11 +770,11 @@
                             <div class="sidebar-item-left">
                                 <div class="sidebar-item-icon" style="position: relative;">
                                     <i data-lucide="file-text"></i>
-                                    <span class="sidebar-rail-notif-dot"></span>
+                                    <span class="sidebar-rail-notif-dot" id="sidebar-rail-abuse-dot"></span>
                                 </div>
                                 <span class="sidebar-item-label">Aduan &amp; Moderasi</span>
                             </div>
-                            <span id="sidebar-abuse-badge" class="sidebar-badge-counter sidebar-badge-notif">3</span>
+                            <span id="sidebar-abuse-badge" class="sidebar-badge-counter sidebar-badge-notif" style="display: none;"></span>
                         </a>
 
                         <!-- Manajemen Pengguna -->
@@ -824,17 +824,17 @@
                 </div>
             </div>
 
-            <!-- Bagian Bawah: Profile Pengguna (Card besar Laporkan Barang dikecualikan) -->
+            <!-- Bagian Bawah: Profile Pengguna -->
             <div class="sidebar-bottom-container">
                 <div class="sidebar-footer">
                     <a href="javascript:void(0)" onclick="openAdminSettingsModal()" class="sidebar-user-card" title="Buka Profil Administrator">
                         <div class="sidebar-user-left">
-                            <div class="sidebar-user-avatar">
-                                <i data-lucide="user"></i>
+                            <div class="sidebar-user-avatar" style="background: #e0f2fe; color: #0c559c; font-weight: 700; font-size: 0.75rem; display: flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 9999px;">
+                                {{ strtoupper(substr(auth()->user()->name ?? 'A', 0, 1)) }}
                             </div>
                             <div class="sidebar-user-info">
-                                <span class="sidebar-user-name" id="admin-user-display-name">Zidan Maulana</span>
-                                <span class="sidebar-user-role" id="admin-user-display-email">Civitas Akademika UMB</span>
+                                <span class="sidebar-user-name" id="admin-user-display-name">{{ auth()->user()->name ?? 'Administrator' }}</span>
+                                <span class="sidebar-user-role" id="admin-user-display-email" style="font-size: 0.72rem; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="{{ auth()->user()->email ?? '' }}">{{ auth()->user()->email ?? 'admin@mercubuana.ac.id' }}</span>
                             </div>
                         </div>
                         <i data-lucide="chevrons-up-down" class="sidebar-user-chevrons"></i>
@@ -958,11 +958,15 @@
         }
 
         function handleAdminSignOut() {
-            if (confirm('Keluar dari Mode Administrator?')) {
-                window.location.href = "{{ route('home') }}";
+            if (confirm('Keluar dari sesi administrator?')) {
+                document.getElementById('admin-logout-form').submit();
             }
         }
     </script>
+
+    <form id="admin-logout-form" action="{{ route('logout') }}" method="POST" style="display: none;">
+        @csrf
+    </form>
 
     @stack('scripts')
 </body>
