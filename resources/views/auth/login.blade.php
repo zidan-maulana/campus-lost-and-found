@@ -622,7 +622,7 @@
             <!-- Ingat saya & Lupa kata sandi -->
             <div class="auth-extras-row">
                 <label class="auth-remember-label">
-                    <input type="checkbox" name="remember" class="auth-remember-input" {{ old('remember') ? 'checked' : '' }}>
+                    <input type="checkbox" name="remember" value="1" class="auth-remember-input" {{ old('remember') ? 'checked' : '' }}>
                     <span>Ingat saya</span>
                 </label>
                 <a href="javascript:void(0)" onclick="alert('Silakan hubungi administrator platform UMBFind untuk pemulihan akun civitas.')" class="auth-forgot-link">
