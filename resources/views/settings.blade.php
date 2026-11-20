@@ -938,12 +938,29 @@
     }
 
     function handleSignOut() {
-        if (confirm('Apakah Anda ingin keluar dari sesi akun UMBFind?')) {
+        if (!confirm('Apakah Anda ingin keluar dari sesi akun UMBFind?')) return;
+
+        const token = window.FindUMB_CSRF
+            || document.querySelector('meta[name="csrf-token"]')?.content
+            || '';
+
+        fetch("{{ route('logout') }}", {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': token,
+                'Accept': 'application/json',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            credentials: 'same-origin'
+        })
+        .then(() => {
             showToast('Anda telah keluar.');
-            setTimeout(() => {
-                window.location.href = "{{ route('home') }}";
-            }, 1000);
-        }
+            setTimeout(() => { window.location.href = "{{ route('home') }}"; }, 600);
+        })
+        .catch(() => {
+            // Kalau jaringan gagal, tetap paksa keluar dari sisi klien
+            window.location.href = "{{ route('home') }}";
+        });
     }
 
     // Modal Kebijakan Privasi
