@@ -131,4 +131,68 @@ class AuthAndReportAccessTest extends TestCase
 
         $this->actingAs($user)->get('/my-reports')->assertRedirect(route('verification.notice'));
     }
+
+    /**
+     * Regresi: 419 (token CSRF basi) pernah membuat pengguna mentok di layar
+     * "Page Expired" tanpa jalan keluar. Kasus tersering: pendaftaran sudah berhasil
+     * (sesi di-regenerate) lalu tombol ditekan ulang.
+     *
+     * Catatan: Laravel melewati pemeriksaan CSRF saat pengujian
+     * (`ValidateCsrfToken::runningUnitTests()`), jadi middleware-nya diganti dengan
+     * versi yang tetap memeriksa token — supaya jalur 419 benar-benar dieksekusi.
+     */
+    private function enforceCsrf(): void
+    {
+        $encrypter = $this->app['encrypter'];
+        $app = $this->app;
+
+        $this->app->bind(
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            fn () => new class($app, $encrypter) extends \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken
+            {
+                protected function runningUnitTests()
+                {
+                    return false;
+                }
+            },
+        );
+    }
+
+    public function test_token_csrf_basi_mengarahkan_pengguna_belum_verifikasi_ke_layar_otp(): void
+    {
+        $this->enforceCsrf();
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+
+        $response = $this->actingAs($user)->post('/register', [
+            '_token' => 'token-basi',
+            'name' => 'Civitas',
+            'email' => $user->email,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        // Tidak boleh berakhir sebagai 419 mentok — harus diarahkan ke verifikasi OTP.
+        $response->assertStatus(302);
+        $response->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_token_csrf_basi_pada_tamu_dikembalikan_ke_form_bukan_page_expired(): void
+    {
+        $this->enforceCsrf();
+
+        $response = $this->post('/register', [
+            '_token' => 'token-basi',
+            'name' => 'Civitas',
+            'email' => 'tamu@mercubuana.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        $response->assertStatus(302);
+        $response->assertRedirect(route('register'));
+        $response->assertSessionHasErrors('session');
+    }
 }
