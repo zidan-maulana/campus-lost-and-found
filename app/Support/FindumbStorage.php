@@ -15,9 +15,12 @@ class FindumbStorage
 {
     public static function disk(): string
     {
-        $url = (string) env('SUPABASE_URL');
-        $key = (string) env('SUPABASE_S3_ACCESS_KEY');
-        $secret = (string) env('SUPABASE_S3_SECRET_KEY');
+        // Baca dari config (BUKAN env()) karena di produksi `php artisan config:cache`
+        // membuat env() mengembalikan null di luar file config → dulu selalu jatuh
+        // ke disk lokal 'public' sehingga foto masuk disk hosting, bukan Supabase.
+        $url = (string) config('filesystems.disks.supabase.url', '');
+        $key = (string) config('filesystems.disks.supabase.key', '');
+        $secret = (string) config('filesystems.disks.supabase.secret', '');
 
         if ($url !== '' && ! str_contains($url, 'placeholder') && $key !== '' && $secret !== '') {
             return 'supabase';
