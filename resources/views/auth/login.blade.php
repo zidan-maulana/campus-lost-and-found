@@ -587,7 +587,7 @@
                 </svg>
                 <input type="email" 
                        name="email" 
-                       value="{{ old('email') }}" 
+                       value="{{ $errors->has('name') || $errors->has('nim') || $errors->has('phone') || $errors->has('terms') || $errors->has('password_confirmation') ? '' : old('email') }}" 
                        class="auth-input" 
                        placeholder="Masukkan email kampus (@mercubuana.ac.id)" 
                        required 
@@ -695,7 +695,8 @@
                 </svg>
                 <input type="email" 
                        name="email" 
-                       value="{{ old('email') }}" 
+                       value="{{ $errors->has('name') || $errors->has('nim') || $errors->has('phone') || $errors->has('terms') || $errors->has('password_confirmation') ? old('email') : '' }}" 
+                       data-register-email="1"
                        class="auth-input" 
                        placeholder="Masukkan email kampus (@mercubuana.ac.id)" 
                        required 
@@ -838,6 +839,32 @@
                 `;
             }
         }
+
+        /*
+         * form-login dan form-register berada di SATU halaman dan keduanya memakai
+         * old('email'). Tanpa ini, email yang gagal dipakai login ikut terisi di
+         * form daftar, lalu pengguna tidak sadar mendaftarkan alamat yang salah —
+         * kode OTP pun terkirim ke mailbox yang bukan miliknya.
+         *
+         * Form daftar hanya boleh mewarisi email bila kegagalan validasi memang
+         * berasal dari POST /register. Kalau tidak, kosongkan.
+         */
+        (function isolateRegisterEmail() {
+            const registerEmail = document.querySelector('input[data-register-email="1"]');
+            if (!registerEmail) return;
+
+            const isRegisterError = @json($errors->has('name')
+                || $errors->has('nim')
+                || $errors->has('phone')
+                || $errors->has('terms')
+                || $errors->has('password_confirmation'));
+
+            if (!isRegisterError) {
+                registerEmail.value = '';
+                // Cegah browser mengisi ulang lewat autofill saat tab Daftar dibuka.
+                registerEmail.setAttribute('autocomplete', 'off');
+            }
+        })();
     </script>
 </body>
 </html>
