@@ -49,7 +49,10 @@ class RegisterRequest extends FormRequest
         return [
             'name.required' => 'Nama lengkap wajib diisi.',
             'email.required' => 'Email kampus wajib diisi.',
-            'email.unique' => 'Email ini sudah terdaftar.',
+            // Kasus tersering: pendaftaran sebelumnya sudah berhasil tapi kode OTP
+            // tidak pernah dimasukkan. Pesan ini harus menuntun ke langkah berikutnya,
+            // bukan sekadar menyatakan email tidak bisa dipakai.
+            'email.unique' => 'Email ini sudah terdaftar. Silakan masuk dengan email tersebut — bila akun belum terverifikasi, Anda akan langsung diarahkan ke layar kode OTP.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
             'terms.accepted' => 'Anda harus menyetujui aturan penggunaan.',

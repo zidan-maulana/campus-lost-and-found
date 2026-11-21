@@ -110,8 +110,26 @@ class AuthController extends Controller
         return redirect()->route('home');
     }
 
+    /**
+     * Tujuan setelah login berhasil.
+     *
+     * Akun yang belum memverifikasi email TIDAK dibiarkan mendarat di beranda:
+     * hampir semua fitur dijaga middleware `verified`, jadi setiap klik akan
+     * memantulkan dia kembali ke layar OTP tanpa penjelasan. Tanpa ini pengguna
+     * yang sempat gagal memasukkan OTP lalu mendaftar ulang — dan ditolak karena
+     * email sudah terdaftar — tidak tahu bahwa langkah berikutnya adalah
+     * menyelesaikan verifikasi.
+     */
     private function homeFor(User $user): string
     {
-        return $user->isAdmin() ? route('admin.dashboard') : route('home');
+        if ($user->isAdmin()) {
+            return route('admin.dashboard');
+        }
+
+        if (! $user->hasVerifiedEmail()) {
+            return route('verification.notice');
+        }
+
+        return route('home');
     }
 }
