@@ -54,6 +54,7 @@ class AuthAndReportAccessTest extends TestCase
 
         $response = $this->post('/register', [
             'name' => 'Civitas Baru',
+            'nim' => '415209999',
             'email' => 'civitas.baru@mercubuana.ac.id',
             'password' => 'password123',
             'password_confirmation' => 'password123',
@@ -62,6 +63,49 @@ class AuthAndReportAccessTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'civitas.baru@mercubuana.ac.id', 'role' => 'user']);
         $response->assertRedirect(route('verification.notice'));
+    }
+
+    /**
+     * Aturan inti: satu mahasiswa hanya boleh punya satu akun.
+     *
+     * Sebelum ada unique index, cukup mengganti awalan email kampus untuk
+     * mendaftar ulang dengan NIM yang sama — sehingga satu orang bisa menumpuk
+     * banyak akun dan memakai tiap akun untuk klaim barang yang berbeda.
+     */
+    public function test_nim_yang_sudah_dipakai_ditolak_saat_daftar(): void
+    {
+        config(['findumb.campus_email_domains' => ['mercubuana.ac.id']]);
+
+        User::factory()->create(['nim' => '415208888', 'email' => 'pemilik.asli@mercubuana.ac.id']);
+
+        $response = $this->post('/register', [
+            'name' => 'Akun Kedua',
+            'nim' => '415208888',
+            'email' => 'akun.kedua@mercubuana.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        $response->assertSessionHasErrors('nim');
+        $this->assertDatabaseMissing('users', ['email' => 'akun.kedua@mercubuana.ac.id']);
+        $this->assertSame(1, User::where('nim', '415208888')->count());
+    }
+
+    public function test_nim_wajib_diisi_saat_daftar_lewat_web(): void
+    {
+        config(['findumb.campus_email_domains' => ['mercubuana.ac.id']]);
+
+        $response = $this->post('/register', [
+            'name' => 'Tanpa NIM',
+            'email' => 'tanpa.nim@mercubuana.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        $response->assertSessionHasErrors('nim');
+        $this->assertDatabaseMissing('users', ['email' => 'tanpa.nim@mercubuana.ac.id']);
     }
 
     public function test_akun_ditangguhkan_tidak_dapat_login(): void
