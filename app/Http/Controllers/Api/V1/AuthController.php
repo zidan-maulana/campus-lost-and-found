@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Throwable;
 
 /**
  * Modul autentikasi API v1 — docs/API_CONTRACT.md §4.
@@ -100,20 +101,37 @@ class AuthController extends Controller
             ], 422);
         }
 
-        $user = DB::transaction(fn () => User::create([
-            'name' => trim($validated['name']),
-            'nim' => isset($validated['nim']) ? trim((string) $validated['nim']) : null,
-            'phone' => isset($validated['phone']) ? trim((string) $validated['phone']) : null,
-            'email' => $email,
-            'password' => Hash::make($validated['password']),
-            'role' => UserRole::User,
-            'status' => UserStatus::Active,
-        ]));
+        // Transaksi mencakup pengiriman notifikasi verifikasi: bila email gagal
+        // dikirim, akun ikut dibatalkan agar tidak lahir akun zombie yang tidak
+        // bisa dipakai maupun didaftarkan ulang.
+        try {
+            $user = DB::transaction(function () use ($validated, $email) {
+                $user = User::create([
+                    'name' => trim($validated['name']),
+                    'nim' => isset($validated['nim']) ? trim((string) $validated['nim']) : null,
+                    'phone' => isset($validated['phone']) ? trim((string) $validated['phone']) : null,
+                    'email' => $email,
+                    'password' => Hash::make($validated['password']),
+                    'role' => UserRole::User,
+                    'status' => UserStatus::Active,
+                ]);
+
+                $user->sendEmailVerificationNotification();
+
+                return $user;
+            });
+        } catch (Throwable $e) {
+            report($e);
+
+            return $this->fail(
+                'Registrasi gagal karena email verifikasi tidak dapat dikirim. Silakan coba lagi beberapa saat.',
+                ['email' => ['Email verifikasi gagal dikirim. Periksa alamat email lalu coba lagi.']],
+                503,
+            );
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
-
-        $user->sendEmailVerificationNotification();
 
         return $this->created([
             'user' => ApiPresenter::user($user),

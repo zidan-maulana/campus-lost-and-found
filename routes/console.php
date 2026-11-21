@@ -32,3 +32,12 @@ Schedule::command('findumb:purge-chat')
     ->dailyAt('02:00')
     ->withoutOverlapping()
     ->onOneServer();
+
+// Bersihkan akun yang mendaftar tetapi tidak pernah menyelesaikan verifikasi.
+// Tanpa ini tabel users menumpuk baris mati, dan karena NIM kini unik, NIM
+// pemiliknya ikut terkunci sehingga dia tidak bisa mendaftar dengan email benar.
+// Dijalankan dini hari agar tidak berebut koneksi dengan pemakaian siang.
+Schedule::command('findumb:purge-unverified --days=7')
+    ->dailyAt('03:15')
+    ->withoutOverlapping()
+    ->onOneServer();

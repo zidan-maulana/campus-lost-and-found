@@ -315,6 +315,16 @@
         </span>
 
         <!-- Validation / Session Feedback -->
+        {{-- Kode gagal dikirim (SMTP bermasalah). Layar tetap bisa dipakai:
+             pengguna bisa menekan "Kirim ulang" setelah masalah jaringan/surel
+             teratasi, tanpa perlu mendaftar ulang. --}}
+        @if (!empty($mail_gagal))
+            <div class="otp-alert-error" role="alert">
+                Kode verifikasi gagal dikirim ke email kampus Anda. Periksa koneksi lalu tekan
+                <strong>Kirim ulang kode</strong>. Bila tetap gagal, hubungi administrator platform.
+            </div>
+        @endif
+
         @if ($errors->any())
             <div class="otp-alert-error" role="alert">
                 <ul class="list-disc list-inside space-y-0.5 m-0 p-0">

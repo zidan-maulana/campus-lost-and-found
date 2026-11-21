@@ -10,6 +10,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Verifikasi email via kode OTP 6 digit — melayani layar
@@ -28,14 +29,30 @@ class OtpController extends Controller
             return redirect()->route('home');
         }
 
-        // Kirim kode pertama bila belum ada / sudah kedaluwarsa.
+        /*
+         * Kirim kode pertama bila belum ada / sudah kedaluwarsa.
+         *
+         * Kegagalan SMTP TIDAK boleh membuat layar ini menjadi 500: pengguna yang
+         * baru mendaftar akan melihat "Server Error" dan tidak tahu harus berbuat
+         * apa, padahal akunnya sudah ada. Layar tetap ditampilkan dengan pesan
+         * yang menjelaskan bahwa kode gagal dikirim dan tombol kirim ulang
+         * tersedia.
+         */
+        $mailGagal = false;
+
         if (! $user->email_otp_hash || $user->email_otp_expires_at?->isPast()) {
-            $this->sendCode($user);
+            try {
+                $this->sendCode($user);
+            } catch (Throwable $e) {
+                report($e);
+                $mailGagal = true;
+            }
         }
 
         return view(view()->exists('auth.verify-otp') ? 'auth.verify-otp' : 'auth.verify-email', [
             // Layar OTP front-end menampilkan alamat tujuan kode.
             'pending_email' => $user->email,
+            'mail_gagal' => $mailGagal,
         ]);
     }
 
@@ -78,7 +95,22 @@ class OtpController extends Controller
             return redirect()->route('home');
         }
 
-        $this->sendCode($user);
+        /*
+         * Tombol "Kirim ulang kode" tidak boleh berakhir sebagai halaman 500.
+         * Kalau SMTP sedang bermasalah, pengguna justru paling butuh tombol ini —
+         * jadi kegagalannya dilaporkan sebagai pesan yang bisa ditindaklanjuti,
+         * bukan stack trace.
+         */
+        try {
+            $this->sendCode($user);
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()->withErrors([
+                'otp' => 'Kode verifikasi gagal dikirim. Periksa koneksi Anda lalu coba lagi beberapa saat; '
+                    .'bila tetap gagal, hubungi administrator platform.',
+            ]);
+        }
 
         return back()->with('status', 'Kode OTP baru telah dikirim ke email kampus Anda.');
     }

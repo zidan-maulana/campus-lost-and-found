@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Autentikasi (PR-01, FR-01, FR-02).
@@ -80,21 +81,51 @@ class AuthController extends Controller
 
     public function register(RegisterRequest $request): RedirectResponse
     {
-        $user = DB::transaction(fn () => User::create([
-            'name' => $request->string('name')->trim()->value(),
-            'nim' => $request->filled('nim') ? $request->string('nim')->trim()->value() : null,
-            'phone' => $request->filled('phone') ? $request->string('phone')->trim()->value() : null,
-            'email' => strtolower($request->string('email')->trim()->value()),
-            'password' => Hash::make($request->string('password')->value()),
-            'role' => UserRole::User,
-            'status' => UserStatus::Active,
-        ]));
+        /*
+         * Pembuatan akun dan pengiriman OTP dijadikan SATU transaksi.
+         *
+         * Kalau mail server menolak (kredensial SMTP salah, kuota habis, port
+         * diblokir hosting), dulu pengguna sudah terlanjur dibuat di database
+         * padahal kode OTP tidak pernah terkirim. Akun itu menjadi zombie:
+         * tidak bisa dipakai karena middleware `verified`, tidak bisa didaftarkan
+         * ulang karena email sudah unik, dan setiap percobaan login hanya
+         * memantulkannya ke layar OTP yang kodenya tidak pernah datang.
+         *
+         * Dengan mail di dalam transaksi, kegagalan SMTP membatalkan insert
+         * sehingga pengguna bisa mencoba lagi tanpa jejak setengah jadi.
+         */
+        try {
+            $user = DB::transaction(function () use ($request) {
+                $user = User::create([
+                    'name' => $request->string('name')->trim()->value(),
+                    'nim' => $request->filled('nim') ? $request->string('nim')->trim()->value() : null,
+                    'phone' => $request->filled('phone') ? $request->string('phone')->trim()->value() : null,
+                    'email' => strtolower($request->string('email')->trim()->value()),
+                    'password' => Hash::make($request->string('password')->value()),
+                    'role' => UserRole::User,
+                    'status' => UserStatus::Active,
+                ]);
+
+                // Kirim kode OTP 6 digit ke email kampus (BR-02).
+                // Bila baris ini melempar exception, transaksi dibatalkan.
+                Mail::to($user->email)->send(new OtpCodeMail($user, $user->issueEmailOtp()));
+
+                return $user;
+            });
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput($request->except(['_token', 'password', 'password_confirmation']))
+                ->withErrors([
+                    'email' => 'Akun belum bisa dibuat karena kode verifikasi gagal dikirim ke email kampus Anda. '
+                        .'Silakan periksa kembali alamat email, lalu coba lagi beberapa saat. '
+                        .'Hubungi administrator bila masalah ini berulang.',
+                ]);
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
-
-        // Kirim kode OTP 6 digit ke email kampus (BR-02) — dipakai layar verifikasi front-end.
-        Mail::to($user->email)->send(new OtpCodeMail($user, $user->issueEmailOtp()));
 
         return redirect()->route('verification.notice')
             ->with('status', 'Akun berhasil dibuat. Masukkan kode OTP yang dikirim ke email kampus Anda.');

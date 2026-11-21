@@ -450,6 +450,29 @@
             line-height: 1.45;
         }
 
+        /* Tombol tindak lanjut di dalam kotak galat (mis. beralih ke tab Masuk) */
+        .auth-alert-action {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 0.6rem;
+            padding: 0.45rem 0.9rem;
+            border: 1px solid #b91c1c;
+            border-radius: 9999px;
+            background: #ffffff;
+            color: #b91c1c;
+            font-family: 'Inter', sans-serif;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .auth-alert-action:hover {
+            background: #b91c1c;
+            color: #ffffff;
+        }
+
         .auth-alert-success {
             background-color: #f0fdf4;
             border: 1px solid #bbf7d0;
@@ -562,6 +585,24 @@
                         <li>{{ $error }}</li>
                     @endforeach
                 </ul>
+                {{-- Email sudah terpakai = kemungkinan besar akun lama belum
+                     terverifikasi. Beri tombol langsung ke tab Masuk agar
+                     pengguna tidak berhenti di pesan galat. --}}
+                @if ($errors->has('email') && str_contains((string) $errors->first('email'), 'sudah terdaftar'))
+                    <button type="button"
+                            class="auth-alert-action"
+                            onclick="switchAuthTab('login')">
+                        Masuk dengan email ini
+                    </button>
+                @endif
+                {{-- NIM sudah dipakai akun lain: arahkan ke masuk juga. --}}
+                @if ($errors->has('nim') && str_contains((string) $errors->first('nim'), 'sudah terdaftar'))
+                    <button type="button"
+                            class="auth-alert-action"
+                            onclick="switchAuthTab('login')">
+                        Masuk dengan akun yang ada
+                    </button>
+                @endif
             </div>
         @endif
 
@@ -807,6 +848,18 @@
                 mainTitle.textContent = 'Selamat Datang';
                 if (window.history && window.history.pushState) {
                     window.history.pushState(null, '', '{{ route("login") }}');
+                }
+
+                /*
+                 * Saat pengguna beralih ke tab Masuk dari galat "email sudah
+                 * terdaftar", bawa alamat emailnya supaya tidak perlu mengetik
+                 * ulang. Hanya diisi bila kolom Masuk masih kosong, agar tidak
+                 * menimpa yang sudah diketik pengguna.
+                 */
+                const loginEmail = document.querySelector('#form-login input[name="email"]');
+                const registerEmail = document.querySelector('input[data-register-email="1"]');
+                if (loginEmail && registerEmail && !loginEmail.value && registerEmail.value) {
+                    loginEmail.value = registerEmail.value;
                 }
             }
         }
