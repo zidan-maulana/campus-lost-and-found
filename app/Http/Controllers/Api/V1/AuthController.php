@@ -82,10 +82,11 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
-            'nim' => ['sometimes', 'nullable', 'string', 'max:20'],
+            'nim' => ['sometimes', 'nullable', 'string', 'max:20', 'unique:users,nim'],
             'phone' => ['sometimes', 'nullable', 'string', 'max:25'],
         ], [
             'email.unique' => 'Email ini sudah terdaftar.',
+            'nim.unique' => 'NIM ini sudah dipakai akun lain. Satu mahasiswa hanya boleh memiliki satu akun.',
             'password.min' => 'Kata sandi minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);

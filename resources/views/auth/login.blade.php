@@ -671,6 +671,10 @@
                        value="{{ old('nim') }}" 
                        class="auth-input" 
                        placeholder="Masukkan NIM (41520xxxxx)" 
+                       inputmode="numeric"
+                       pattern="[0-9]{6,20}"
+                       title="NIM berupa angka, 6–20 digit"
+                       required
                        autocomplete="off">
             </div>
 
