@@ -830,6 +830,38 @@
     </div>
 
     <!-- ===========================================================================
+         TAB PANEL 7: LOG SISTEM (diagnosa produksi)
+         =========================================================================== -->
+    <div id="tab-panel-system-log" class="admin-tab-panel hidden space-y-4">
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#111827]">Log Sistem</h1>
+                <p class="text-xs text-[#6b7280] mt-0.5">Error dan peringatan terakhir dari server, sudah diterjemahkan ke bahasa manusia.</p>
+            </div>
+        </div>
+
+        <div id="system-log-body">
+            <div class="p-10 text-center text-xs text-[#6b7280]">Memuat log…</div>
+        </div>
+    </div>
+
+    <!-- ===========================================================================
+         TAB PANEL 8: KODE OTP TERTUNDA
+         =========================================================================== -->
+    <div id="tab-panel-pending-otp" class="admin-tab-panel hidden space-y-4">
+
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-[#111827]">Kode OTP Tertunda</h1>
+                <p class="text-xs text-[#6b7280] mt-0.5">Akun yang belum memverifikasi email — beserta kode yang sedang menunggu.</p>
+            </div>
+        </div>
+
+        @include('admin.partials.pending-otp-panel')
+    </div>
+
+    <!-- ===========================================================================
          TAB PANEL 6: KATEGORI BARANG
          =========================================================================== -->
     <div id="tab-panel-categories" class="admin-tab-panel hidden space-y-4">
@@ -1232,7 +1264,9 @@
             'moderation': 'Aduan & Moderasi',
             'users': 'Manajemen Pengguna',
             'audit': 'Log Audit Moderasi',
-            'categories': 'Kategori Barang'
+            'categories': 'Kategori Barang',
+            'system-log': 'Log Sistem',
+            'pending-otp': 'Kode OTP Tertunda'
         };
         const titleEl = document.getElementById('top-breadcrumb-title');
         if (titleEl) titleEl.textContent = titleMap[tabId] || 'Overview';
@@ -1249,6 +1283,8 @@
         if (tabId === 'users') renderUsersTable();
         if (tabId === 'audit') renderAuditTable();
         if (tabId === 'categories') renderCategoriesGrid();
+        if (tabId === 'system-log') muatPanelLogSistem();
+        if (tabId === 'pending-otp') muatOtpTertunda();
 
         if (typeof lucide !== 'undefined') lucide.createIcons();
     }
@@ -2568,8 +2604,215 @@ Tingkat Temu: ${rate}%`;
         });
     }
 
+    /* ===========================================================================
+       LOG SISTEM & KODE OTP TERTUNDA (diagnosa produksi)
+       =========================================================================== */
+
+    const SYSLOG_PANEL_URL = @json(route('admin.system-log'));
+    const SYSLOG_SUMMARY_URL = @json(route('admin.system-log.summary'));
+    const PENDING_OTP_URL = @json(route('admin.pending-otp'));
+    const CSRF_TOKEN = @json(csrf_token());
+
+    let logFilterAktif = 'all';
+
+    /**
+     * Muat ulang potongan HTML panel Log Sistem.
+     */
+    async function muatPanelLogSistem(filter) {
+        if (filter) logFilterAktif = filter;
+
+        const target = document.getElementById('system-log-body');
+        if (!target) return;
+
+        target.innerHTML = '<div class="p-10 text-center text-xs text-[#6b7280]">Memuat log…</div>';
+
+        try {
+            const res = await fetch(`${SYSLOG_PANEL_URL}?filter=${encodeURIComponent(logFilterAktif)}`, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            });
+
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+
+            target.innerHTML = await res.text();
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+            perbaruiBadgeSistem();
+        } catch (e) {
+            target.innerHTML = `<div class="p-8 text-center rounded-xl bg-[#fef2f2] border border-[#fecaca]">
+                <p class="text-sm font-semibold text-rose-800">Gagal memuat log</p>
+                <p class="text-xs text-rose-700 mt-1">${e.message}. Coba muat ulang halaman.</p>
+            </div>`;
+        }
+    }
+
+    /**
+     * Perbarui badge merah di sidebar untuk Log Sistem & OTP tertunda.
+     */
+    async function perbaruiBadgeSistem() {
+        try {
+            const res = await fetch(SYSLOG_SUMMARY_URL, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            });
+            if (!res.ok) return;
+
+            const payload = await res.json();
+            const summary = payload?.data?.summary || {};
+            const jumlahError = Number(summary.error_24h || 0);
+
+            const badge = document.getElementById('sidebar-syslog-badge');
+            const dot = document.getElementById('sidebar-rail-syslog-dot');
+
+            if (badge) {
+                if (jumlahError > 0) {
+                    badge.textContent = jumlahError > 99 ? '99+' : jumlahError;
+                    badge.style.display = '';
+                } else {
+                    badge.style.display = 'none';
+                }
+            }
+
+            if (dot) {
+                dot.style.display = jumlahError > 0 ? '' : 'none';
+            }
+        } catch (e) {
+            // Diamkan: badge bersifat informatif, bukan fungsi kritis.
+        }
+    }
+
+    /**
+     * Muat daftar akun yang belum memverifikasi email + kode OTP tertunda.
+     */
+    async function muatOtpTertunda() {
+        const list = document.getElementById('otp-list');
+        const empty = document.getElementById('otp-empty');
+        const label = document.getElementById('otp-transport-label');
+        if (!list) return;
+
+        list.innerHTML = '<div class="p-8 text-center text-xs text-[#6b7280]">Memuat daftar…</div>';
+        if (empty) empty.classList.add('hidden');
+
+        try {
+            const res = await fetch(PENDING_OTP_URL, {
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+                credentials: 'same-origin'
+            });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+
+            const payload = await res.json();
+            const users = payload?.data?.users || [];
+
+            if (label) label.textContent = payload?.data?.transport || '—';
+
+            if (users.length === 0) {
+                list.innerHTML = '';
+                if (empty) empty.classList.remove('hidden');
+                perbaruiBadgeOtp(0);
+                if (typeof lucide !== 'undefined') lucide.createIcons();
+                return;
+            }
+
+            list.innerHTML = users.map(barisOtpTertunda).join('');
+            perbaruiBadgeOtp(users.length);
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+        } catch (e) {
+            list.innerHTML = `<div class="p-8 text-center rounded-xl bg-[#fef2f2] border border-[#fecaca]">
+                <p class="text-sm font-semibold text-rose-800">Gagal memuat daftar OTP</p>
+                <p class="text-xs text-rose-700 mt-1">${e.message}</p>
+            </div>`;
+        }
+    }
+
+    function perbaruiBadgeOtp(jumlah) {
+        const badge = document.getElementById('sidebar-otp-badge');
+        const dot = document.getElementById('sidebar-rail-otp-dot');
+
+        if (badge) {
+            if (jumlah > 0) {
+                badge.textContent = jumlah > 99 ? '99+' : jumlah;
+                badge.style.display = '';
+            } else {
+                badge.style.display = 'none';
+            }
+        }
+
+        if (dot) dot.style.display = jumlah > 0 ? '' : 'none';
+    }
+
+    /**
+     * Satu kartu akun yang menunggu verifikasi.
+     *
+     * Tidak ada kode OTP di sini — hanya status. Alasannya lihat komentar di
+     * resources/views/admin/partials/pending-otp-panel.blade.php.
+     */
+    function barisOtpTertunda(u) {
+        const namaEsc = (u.name || '').replace(/[<>&"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+
+        const statusKode = u.ada_kode_aktif
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#ecfdf3] text-[#027a48]">
+                   <i data-lucide="mail-check" class="w-3 h-3"></i> Kode aktif${u.otp_expires_at ? ' · berlaku s/d ' + u.otp_expires_at : ''}
+               </span>`
+            : `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold bg-[#fef3c7] text-[#92400e]">
+                   <i data-lucide="mail-x" class="w-3 h-3"></i> Tidak ada kode aktif
+               </span>`;
+
+        return `<div class="p-4 rounded-xl bg-white border border-[#eaecf0] hover:border-[#1572b8]/30 transition-colors">
+            <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="text-sm font-bold text-[#111827]">${namaEsc || 'Tanpa nama'}</span>
+                        ${u.nim ? `<span class="text-[11px] px-1.5 py-0.5 rounded bg-[#f3f4f6] text-[#475467]">NIM ${u.nim}</span>` : ''}
+                        ${u.is_suspended ? '<span class="text-[11px] px-1.5 py-0.5 rounded bg-[#fee2e2] text-[#991b1b] font-semibold">Ditangguhkan</span>' : ''}
+                    </div>
+                    <div class="text-xs text-[#475467] mt-1 break-all">${u.email}</div>
+                    <div class="text-[11px] text-[#9ca3af] mt-0.5">
+                        Mendaftar ${u.created_human || u.created_at || '—'} · percobaan OTP salah: ${u.attempts}
+                    </div>
+                    <div class="mt-2">${statusKode}</div>
+                </div>
+
+                <div class="shrink-0">
+                    <button type="button" onclick="kirimUlangOtp(${u.id})"
+                            class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-[#1572b8] text-white hover:bg-[#125a94]">
+                        <i data-lucide="send" class="w-3.5 h-3.5"></i>
+                        <span>Kirim ulang</span>
+                    </button>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    async function kirimUlangOtp(userId) {
+        try {
+            const res = await fetch(`/admin/pending-otp/${userId}/resend`, {
+                method: 'POST',
+                headers: {
+                    'X-CSRF-TOKEN': CSRF_TOKEN,
+                    'X-Requested-With': 'XMLHttpRequest',
+                    'Accept': 'application/json'
+                },
+                credentials: 'same-origin'
+            });
+
+            const payload = await res.json().catch(() => ({}));
+
+            if (!res.ok || payload.success === false) {
+                showAdminToast(payload.message || 'Gagal mengirim ulang kode.');
+                return;
+            }
+
+            showAdminToast(payload.message || (payload.sent
+                ? 'Kode OTP baru sudah dikirim.'
+                : 'Kode diterbitkan, tetapi pengiriman gagal.'));
+
+            muatOtpTertunda();
+        } catch (e) {
+            showAdminToast('Gagal menghubungi server: ' + e.message);
+        }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
-        const validTabs = ['overview', 'reports', 'moderation', 'users', 'audit', 'categories'];
+        const validTabs = ['overview', 'reports', 'moderation', 'users', 'audit', 'categories', 'system-log', 'pending-otp'];
         const hash = window.location.hash.replace('#', '');
 
         // Setelah aksi moderasi halaman dimuat ulang; buka lagi tab yang tadi aktif.

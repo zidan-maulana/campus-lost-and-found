@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\SystemLogController;
 use App\Http\Controllers\Api\AbuseReportApiController;
 use App\Http\Controllers\Api\BookmarkApiController;
 use App\Http\Controllers\Api\ChatApiController;
@@ -187,4 +188,15 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::post('/users/{user}/reactivate', [AdminDashboardController::class, 'reactivateUser'])->name('user.reactivate');
     Route::post('/abuse-reports/{abuseReport}/resolve', [AdminDashboardController::class, 'resolveAbuseReport'])
         ->name('abuse.resolve');
+
+    /*
+     * Diagnosa sistem — log produksi & kode OTP tertunda.
+     * Ditaruh di area admin supaya tidak perlu akses SSH ke hosting hanya
+     * untuk mengetahui kenapa pendaftaran gagal.
+     */
+    Route::get('/system-log', [SystemLogController::class, 'panel'])->name('system-log');
+    Route::get('/system-log/summary', [SystemLogController::class, 'summary'])->name('system-log.summary');
+    Route::get('/system-log/download', [SystemLogController::class, 'download'])->name('system-log.download');
+    Route::get('/pending-otp', [SystemLogController::class, 'pendingOtp'])->name('pending-otp');
+    Route::post('/pending-otp/{user}/resend', [SystemLogController::class, 'resendOtp'])->name('pending-otp.resend');
 });
