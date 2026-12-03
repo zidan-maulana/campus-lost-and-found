@@ -106,7 +106,7 @@ class AdminDashboardController extends Controller
         $code = $user->issueEmailOtp(15);
 
         try {
-            Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+            app(\App\Services\OtpMailer::class)->send($user, $code);
         } catch (\Throwable $e) {
             Log::warning('Gagal kirim email OTP reset admin ke '.$user->email.': '.$e->getMessage(), [
                 'otp_code' => $code,

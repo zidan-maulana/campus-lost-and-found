@@ -9,6 +9,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Mail\OtpCodeMail;
 use App\Models\User;
+use App\Services\OtpMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -79,7 +80,7 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(RegisterRequest $request): RedirectResponse
+    public function register(RegisterRequest $request, OtpMailer $otpMailer): RedirectResponse
     {
         /*
          * Pembuatan akun dan pengiriman OTP dijadikan SATU transaksi.
@@ -95,7 +96,7 @@ class AuthController extends Controller
          * sehingga pengguna bisa mencoba lagi tanpa jejak setengah jadi.
          */
         try {
-            $user = DB::transaction(function () use ($request) {
+            $user = DB::transaction(function () use ($request, $otpMailer) {
                 $user = User::create([
                     'name' => $request->string('name')->trim()->value(),
                     'nim' => $request->filled('nim') ? $request->string('nim')->trim()->value() : null,
@@ -108,7 +109,9 @@ class AuthController extends Controller
 
                 // Kirim kode OTP 6 digit ke email kampus (BR-02).
                 // Bila baris ini melempar exception, transaksi dibatalkan.
-                Mail::to($user->email)->send(new OtpCodeMail($user, $user->issueEmailOtp()));
+                // OtpMailer memilih jalur SMTP atau API HTTPS sesuai konfigurasi
+                // (hosting AnymHost menegat SMTP keluar, jadi produksi memakai API).
+                $otpMailer->send($user, $user->issueEmailOtp());
 
                 return $user;
             });

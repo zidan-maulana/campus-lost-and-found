@@ -27,6 +27,17 @@
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>
         <env name="MAIL_MAILER" value="array"/>
+        <!--
+            Tes WAJIB memakai jalur SMTP, bukan API.
+
+            `OtpMailer` memilih jalur dari MAIL_OTP_TRANSPORT. Di .env produksi
+            nilainya `resend` (karena hosting menegat SMTP keluar). Kalau nilai
+            itu terbawa ke tes, setiap pendaftaran akan menembak api.resend.com
+            sungguhan: tes jadi bergantung jaringan, lambat, dan `Mail::fake()`
+            tidak lagi berpengaruh karena jalur API tidak lewat facade Mail.
+        -->
+        <env name="MAIL_OTP_TRANSPORT" value="smtp"/>
+        <env name="MAIL_RESEND_KEY" value=""/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
         <env name="FILESYSTEM_DISK" value="public"/>

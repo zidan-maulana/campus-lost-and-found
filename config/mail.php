@@ -18,6 +18,31 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Jalur pengiriman kode OTP
+    |--------------------------------------------------------------------------
+    | Hosting AnymHost menegat seluruh koneksi SMTP keluar (port 25/465/587
+    | dibelokkan ke Exim lokal `kanade.kawaiihost.net`), sehingga `Mail::send()`
+    | selalu gagal dengan galat sertifikat. Jalur API HTTPS (port 443) tidak
+    | terkena aturan itu.
+    |
+    |   smtp   → perilaku lama (cocok untuk mesin lokal / hosting bebas SMTP)
+    |   resend → POST ke api.resend.com memakai API key
+    |
+    | Nilai ini HANYA memengaruhi email OTP. Email lain tetap lewat `default`.
+    */
+    'otp_transport' => env('MAIL_OTP_TRANSPORT', 'smtp'),
+
+    'resend' => [
+        'key' => env('MAIL_RESEND_KEY'),
+        // Wajib memakai domain yang sudah diverifikasi di resend.com/domains.
+        // Sebelum verifikasi selesai, Resend hanya mengizinkan pengiriman ke
+        // alamat pemilik akun sendiri.
+        'from' => env('MAIL_RESEND_FROM', 'UMBFind <noreply@umbfind.my.id>'),
+        'endpoint' => env('MAIL_RESEND_ENDPOINT', 'https://api.resend.com/emails'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Mailer Configurations
     |--------------------------------------------------------------------------
     |

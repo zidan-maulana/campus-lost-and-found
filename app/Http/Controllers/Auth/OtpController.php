@@ -3,12 +3,11 @@
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
-use App\Mail\OtpCodeMail;
 use App\Models\User;
+use App\Services\OtpMailer;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
 use Throwable;
 
@@ -21,6 +20,10 @@ use Throwable;
  */
 class OtpController extends Controller
 {
+    public function __construct(private readonly OtpMailer $otpMailer)
+    {
+    }
+
     public function notice(Request $request): View|RedirectResponse
     {
         $user = $request->user();
@@ -32,11 +35,11 @@ class OtpController extends Controller
         /*
          * Kirim kode pertama bila belum ada / sudah kedaluwarsa.
          *
-         * Kegagalan SMTP TIDAK boleh membuat layar ini menjadi 500: pengguna yang
-         * baru mendaftar akan melihat "Server Error" dan tidak tahu harus berbuat
-         * apa, padahal akunnya sudah ada. Layar tetap ditampilkan dengan pesan
-         * yang menjelaskan bahwa kode gagal dikirim dan tombol kirim ulang
-         * tersedia.
+         * Kegagalan pengiriman TIDAK boleh membuat layar ini menjadi 500:
+         * pengguna yang baru mendaftar akan melihat "Server Error" dan tidak
+         * tahu harus berbuat apa, padahal akunnya sudah ada. Layar tetap
+         * ditampilkan dengan pesan yang menjelaskan bahwa kode gagal dikirim
+         * dan tombol kirim ulang tersedia.
          */
         $mailGagal = false;
 
@@ -97,9 +100,9 @@ class OtpController extends Controller
 
         /*
          * Tombol "Kirim ulang kode" tidak boleh berakhir sebagai halaman 500.
-         * Kalau SMTP sedang bermasalah, pengguna justru paling butuh tombol ini —
-         * jadi kegagalannya dilaporkan sebagai pesan yang bisa ditindaklanjuti,
-         * bukan stack trace.
+         * Kalau jalur email sedang bermasalah, pengguna justru paling butuh
+         * tombol ini — jadi kegagalannya dilaporkan sebagai pesan yang bisa
+         * ditindaklanjuti, bukan stack trace.
          */
         try {
             $this->sendCode($user);
@@ -119,6 +122,6 @@ class OtpController extends Controller
     {
         $code = $user->issueEmailOtp();
 
-        Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+        $this->otpMailer->send($user, $code);
     }
 }
