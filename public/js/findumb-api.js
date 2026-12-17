@@ -890,18 +890,36 @@
             return;
         }
 
+        const activeClaim = Array.isArray(report.claims)
+            ? report.claims.find(function (c) {
+                return c && c.i_am_claimant && c.is_active;
+            })
+            : null;
+
+        if (activeClaim) {
+            window.location.href = '/messages?claim=' + encodeURIComponent(activeClaim.id);
+            return;
+        }
+
         if (!report.can_claim) {
             toast('Klaim belum bisa diajukan: mungkin ada klaim aktif lain atau laporan sudah tidak menerima klaim.', 'error');
             return;
         }
 
-        try {
-            const res = await api.post('/api/reports/' + id + '/claims', {});
-            const claimId = res && res.data ? res.data.id : null;
-            toast('Klaim diajukan. Membuka percakapan...');
-            window.location.href = claimId ? '/messages?claim=' + claimId : '/messages';
-        } catch (e) {
-            toast(e.message || 'Klaim gagal diajukan.', 'error');
+        // Buka halaman detail agar pengguna mengisi pertanyaan verifikasi & alasan
+        // klaim melalui modal resmi (DEC-027), bukan mengirim payload kosong.
+        window.location.href = '/report/' + encodeURIComponent(id) + '?claim=1';
+    }
+
+    /**
+     * Simpan perubahan laporan lewat modal edit (welcome/search/detail/my-reports),
+     * termasuk menutup laporan hilang via POST /resolve bila status = 'resolved'.
+     */
+    async function saveReportEdit(id, payload, resolveStatus) {
+        await api.patch('/api/reports/' + encodeURIComponent(id), payload);
+
+        if (resolveStatus) {
+            await api.post('/api/reports/' + encodeURIComponent(id) + '/resolve');
         }
     }
 
@@ -1019,6 +1037,7 @@
         openReport: openReport,
         openThread: openThread,
         claimReport: claimReport,
+        saveReportEdit: saveReportEdit,
         toggleBookmark: toggleBookmark,
         loadThread: loadThread,
         applyClaimState: applyClaimState,

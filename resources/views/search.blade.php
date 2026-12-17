@@ -1741,14 +1741,9 @@
                 <div class="modal-form-group">
                     <label for="edit-category" class="modal-label">Kategori Barang</label>
                     <select id="edit-category" class="modal-select">
-                        <option value="Elektronik & HP">Elektronik &amp; HP</option>
-                        <option value="Tas & Ransel">Tas &amp; Ransel</option>
-                        <option value="Dompet & Kartu">Dompet &amp; Kartu</option>
-                        <option value="Kunci Kendaraan / Ruangan">Kunci Kendaraan / Ruangan</option>
-                        <option value="Jam & Aksesori">Jam &amp; Aksesori</option>
-                        <option value="Buku, Dokumen & ATK">Buku, Dokumen &amp; ATK</option>
-                        <option value="Pakaian & Sepatu">Pakaian &amp; Sepatu</option>
-                        <option value="Lainnya">Lainnya</option>
+                        @foreach (($categories ?? \App\Models\ItemCategory::cachedActive()) as $cat)
+                            <option value="{{ $cat->name }}">{{ $cat->name }}</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -2319,10 +2314,19 @@
 
         document.getElementById('edit-report-id').value = item.id;
         document.getElementById('edit-title').value = item.title || '';
-        document.getElementById('edit-status').value = item.status === 'resolved' ? 'resolved' : (item.type || 'lost');
-        document.getElementById('edit-category').value = item.category || 'Elektronik & HP';
+        const statusSelect = document.getElementById('edit-status');
+        statusSelect.value = item.status === 'resolved' ? 'resolved' : (item.type || 'lost');
+        Array.from(statusSelect.options).forEach(opt => {
+            if (opt.value === 'lost') opt.disabled = (item.type === 'found');
+            else if (opt.value === 'found') opt.disabled = (item.type === 'lost');
+            else if (opt.value === 'resolved') opt.disabled = (item.type !== 'lost' && item.status !== 'resolved');
+        });
+        const editCategory = document.getElementById('edit-category');
+        if (editCategory && item.category) {
+            editCategory.value = item.category;
+        }
         document.getElementById('edit-brand').value = item.brand || '';
-        document.getElementById('edit-location').value = item.location_full || item.location_campus || '';
+        document.getElementById('edit-location').value = item.location_specific || item.location_full || item.location_campus || '';
         document.getElementById('edit-date').value = item.date || new Date().toISOString().split('T')[0];
         document.getElementById('edit-features').value = item.features || '';
 
@@ -2382,10 +2386,11 @@
         executeSearchSaveEditCommit();
     }
 
-    function executeSearchSaveEditCommit() {
+    async function executeSearchSaveEditCommit() {
         const id = document.getElementById('edit-report-id').value;
         if (!id) return;
 
+        const statusVal = document.getElementById('edit-status').value;
         const payload = {
             title: document.getElementById('edit-title').value.trim(),
             brand: document.getElementById('edit-brand').value.trim() || null,
@@ -2397,22 +2402,14 @@
         const catName = document.getElementById('edit-category').value;
         if (CATEGORY_ID_MAP[catName]) payload.category_id = CATEGORY_ID_MAP[catName];
 
-        fetch(`{{ url('/api/reports') }}/${id}`, {
-            method: 'PATCH',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-CSRF-TOKEN': window.FindUMB_CSRF || '',
-                'Accept': 'application/json',
-            },
-            body: JSON.stringify(payload),
-        })
-            .then(r => r.ok ? r.json() : Promise.reject(r))
-            .then(() => {
-                closeSearchEditModal();
-                showToast('✓ Laporan berhasil diperbarui!');
-                setTimeout(() => window.location.reload(), 600);
-            })
-            .catch(() => showToast('Gagal memperbarui laporan.'));
+        try {
+            await window.FindUMB.saveReportEdit(id, payload, statusVal === 'resolved');
+            closeSearchEditModal();
+            showToast('✓ Laporan berhasil diperbarui!');
+            setTimeout(() => window.location.reload(), 600);
+        } catch (err) {
+            showToast(err.message || 'Gagal memperbarui laporan.');
+        }
     }
 
     function confirmDeleteSearchReport(id) {

@@ -65,13 +65,7 @@ class ReportPageController extends Controller
         $myClaim = $viewer
             ? $report->claims->firstWhere('claimant_id', $viewer->id)
             : null;
-        $blockedByBr11 = $viewer && $report->claims->contains(function ($c) use ($viewer) {
-            return (int) $c->claimant_id === (int) $viewer->id
-                && (
-                    $c->status === \App\Enums\ClaimStatus::Rejected
-                    || ($c->status === \App\Enums\ClaimStatus::Cancelled && (int) $c->cancelled_by === (int) $viewer->id)
-                );
-        });
+        $blockedByBr11 = $report->isClaimBlockedFor($viewer);
 
         return view('report-detail', [
             'viewer' => $viewer,
@@ -83,11 +77,7 @@ class ReportPageController extends Controller
                 ? $viewer->savedReports()->listed()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
                 : [],
             'isOwner' => $report->isOwnedBy($viewer),
-            'canClaim' => $viewer
-                && $report->canReceiveClaim()
-                && ! $report->isOwnedBy($viewer)
-                && ! $viewer->hasActiveClaim()
-                && ! $blockedByBr11,
+            'canClaim' => $report->canBeClaimedBy($viewer),
             'myClaim' => $myClaim && ($myClaim->isActive() || $blockedByBr11) ? $myClaim : null,
         ]);
     }

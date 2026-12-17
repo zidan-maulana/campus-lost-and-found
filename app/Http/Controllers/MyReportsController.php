@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Enums\ClaimStatus;
 use App\Models\Claim;
+use App\Models\ItemCategory;
 use App\Models\Report;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -36,6 +37,7 @@ class MyReportsController extends Controller
             'viewer' => $user,
             'reports' => $reports,
             'myClaims' => $myClaims,
+            'categories' => ItemCategory::cachedActive(),
             'savedIds' => $user->savedReports()->listed()->pluck('reports.id')->map(fn ($id) => (string) $id)->all(),
             'activeClaim' => $user->activeClaim()?->load('report'),
         ]);

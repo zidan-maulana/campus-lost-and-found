@@ -163,6 +163,34 @@ class Report extends Model
         return $this->isFound() && $this->status->acceptsClaims();
     }
 
+    /** Apakah pengguna diblokir BR-11 untuk mengklaim ulang laporan ini. */
+    public function isClaimBlockedFor(?User $viewer): bool
+    {
+        if ($viewer === null) {
+            return false;
+        }
+
+        $claims = $this->relationLoaded('claims') ? $this->claims : $this->claims()->get();
+
+        return $claims->contains(function (Claim $c) use ($viewer) {
+            return (int) $c->claimant_id === (int) $viewer->id
+                && (
+                    $c->status === ClaimStatus::Rejected
+                    || ($c->status === ClaimStatus::Cancelled && (int) $c->cancelled_by === (int) $viewer->id)
+                );
+        });
+    }
+
+    /** Apakah pengguna berhak mengajukan klaim baru pada laporan ini. */
+    public function canBeClaimedBy(?User $viewer): bool
+    {
+        return $viewer !== null
+            && $this->canReceiveClaim()
+            && ! $this->isOwnedBy($viewer)
+            && ! $viewer->hasActiveClaim()
+            && ! $this->isClaimBlockedFor($viewer);
+    }
+
     /**
      * Label status untuk UI.
      *

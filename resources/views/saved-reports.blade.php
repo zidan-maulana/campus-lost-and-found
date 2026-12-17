@@ -838,19 +838,22 @@
     }
 
     function getSavedList() {
-        // $reports dari controller SUDAH hanya laporan yang disimpan user ini.
-        return (SERVER_REPORTS || []).map(r => ({
-            id: r.id,
-            type: r.type || 'lost',
-            title: r.title,
-            brand: r.brand || '-',
-            category: r.category_label || r.category || 'Lainnya',
-            location: r.location_full || r.location_campus || 'Kampus Meruya',
-            date: r.date_display || r.date || 'Baru Saja',
-            storage: r.storage || (r.type === 'found' ? 'Disimpan Penemu' : 'Disimpan Sendiri'),
-            desc: r.features || 'Tidak ada catatan tambahan.',
-            image: r.image
-        }));
+        const activeBookmarks = getBookmarks();
+        return (SERVER_REPORTS || [])
+            .filter(r => activeBookmarks.includes(String(r.id)))
+            .map(r => ({
+                id: r.id,
+                type: r.type || 'lost',
+                title: r.title,
+                brand: r.brand || '-',
+                category: r.category_label || r.category || 'Lainnya',
+                location: r.location_full || r.location_campus || 'Kampus Meruya',
+                date: r.date_display || r.date || 'Baru Saja',
+                storage: r.storage || (r.type === 'found' ? 'Disimpan Penemu' : 'Disimpan Sendiri'),
+                desc: r.features || 'Tidak ada catatan tambahan.',
+                image: r.image,
+                is_mine: !!r.is_mine,
+            }));
     }
 
     function setSavedFilter(type, btn) {
@@ -885,6 +888,7 @@
         }
 
         if (filtered.length === 0) {
+            listContainer.innerHTML = '';
             listContainer.style.display = 'none';
             if (emptyState) emptyState.style.display = 'flex';
             return;
@@ -953,6 +957,22 @@
             pill.className = `saved-type-pill ${item.type}`;
         }
 
+        const chatBtn = document.getElementById('btn-modal-chat');
+        if (chatBtn) {
+            const targetId = encodeURIComponent(item.id);
+            const span = chatBtn.querySelector('span');
+            if (item.is_mine) {
+                chatBtn.href = `{{ url('/report') }}/${targetId}`;
+                if (span) span.textContent = 'Lihat / Edit Laporan';
+            } else if (item.type === 'found') {
+                chatBtn.href = `{{ url('/report') }}/${targetId}?claim=1`;
+                if (span) span.textContent = 'Ajukan Klaim Barang Ini';
+            } else {
+                chatBtn.href = `{{ route('report.found') }}?ref=${targetId}`;
+                if (span) span.textContent = 'Saya Menemukan Barang Ini';
+            }
+        }
+
         modal.style.display = 'flex';
         modal.classList.add('active');
         document.body.style.overflow = 'hidden';
@@ -1005,13 +1025,15 @@
 
     function handleSavedModalShare() {
         if (!activeSavedModalItem) return;
+        const reportUrl = `{{ url('/report') }}/${encodeURIComponent(activeSavedModalItem.id)}`;
         if (navigator.share) {
             navigator.share({
                 title: activeSavedModalItem.title,
                 text: `Lihat barang ${activeSavedModalItem.title} di UMBFind Kampus Mercu Buana.`,
-                url: window.location.href
+                url: reportUrl
             }).catch(() => {});
         } else {
+            navigator.clipboard?.writeText(reportUrl).catch(() => {});
             showToast('✓ Tautan laporan berhasil disalin ke clipboard!');
         }
     }

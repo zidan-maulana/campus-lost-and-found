@@ -84,10 +84,7 @@ class ReportApiController extends Controller
         return response()->json([
             'data' => array_merge($report->toUiArray($viewer), [
                 'claims' => $visibleClaims->map(fn ($claim) => $claim->toUiArray($viewer)),
-                'can_claim' => $viewer
-                    && $report->canReceiveClaim()
-                    && ! $report->isOwnedBy($viewer)
-                    && ! $viewer->hasActiveClaim(),
+                'can_claim' => $report->canBeClaimedBy($viewer),
             ]),
         ]);
     }

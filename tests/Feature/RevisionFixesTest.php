@@ -370,4 +370,70 @@ class RevisionFixesTest extends TestCase
             ->assertOk()
             ->assertViewHas('referenceReport', null);
     }
+
+    public function test_api_report_show_respects_br11_and_edit_views_include_category_map_and_save_helper(): void
+    {
+        $category = \App\Models\ItemCategory::factory()->create([
+            'name' => 'Kunci & Lainnya',
+            'slug' => 'lain',
+            'is_active' => true,
+        ]);
+
+        $finder = User::factory()->create(['email_verified_at' => now()]);
+        $claimant = User::factory()->create(['email_verified_at' => now()]);
+
+        $report = Report::factory()->found()->ownedBy($finder)->create([
+            'category_id' => $category->id,
+            'status' => ReportStatus::Open,
+            'proof_question' => 'Berapa jumlah gantungan kunci?',
+        ]);
+
+        // Before rejection: claimant can_claim is true
+        $this->actingAs($claimant)->getJson('/api/reports/'.$report->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_claim', true);
+
+        // Claim submitted & rejected -> BR-11 blocks reclaiming on both web and API
+        $this->actingAs($claimant)->postJson('/api/reports/'.$report->id.'/claims', [
+            'claim_reason' => 'Ini kunci motor milik saya.',
+            'proof_answer' => 'Ada dua gantungan kunci warna biru.',
+        ])->assertCreated();
+
+        $claim = Claim::query()->where('report_id', $report->id)->firstOrFail();
+
+        $this->actingAs($finder)->postJson('/api/claims/'.$claim->id.'/reject', [
+            'reason' => 'Ciri tidak cocok.',
+        ])->assertOk();
+
+        $this->actingAs($claimant)->getJson('/api/reports/'.$report->id)
+            ->assertOk()
+            ->assertJsonPath('data.can_claim', false);
+
+        // Welcome, Search, Report Detail, and My Reports all declare CATEGORY_ID_MAP,
+        // render dynamic DB category options, and invoke FindUMB.saveReportEdit.
+        $this->actingAs($finder)->get('/')->assertOk()
+            ->assertSee('CATEGORY_ID_MAP', false)
+            ->assertSee('FindUMB.saveReportEdit', false)
+            ->assertSee('Kunci &amp; Lainnya', false);
+
+        $this->actingAs($finder)->get('/search')->assertOk()
+            ->assertSee('CATEGORY_ID_MAP', false)
+            ->assertSee('FindUMB.saveReportEdit', false)
+            ->assertSee('Kunci &amp; Lainnya', false);
+
+        $this->actingAs($finder)->get('/report/'.$report->id)->assertOk()
+            ->assertSee('CATEGORY_ID_MAP', false)
+            ->assertSee('FindUMB.saveReportEdit', false)
+            ->assertSee('Kunci &amp; Lainnya', false);
+
+        $this->actingAs($finder)->get('/my-reports')->assertOk()
+            ->assertSee('CATEGORY_ID_MAP', false)
+            ->assertSee('FindUMB.saveReportEdit', false)
+            ->assertSee('Kunci &amp; Lainnya', false);
+
+        // Saved Reports filters list against activeBookmarks & updates modal action link
+        $this->actingAs($finder)->get('/saved-reports')->assertOk()
+            ->assertSee('activeBookmarks.includes', false)
+            ->assertSee('Ajukan Klaim Barang Ini', false);
+    }
 }
