@@ -28,6 +28,7 @@ class ReportPageController extends Controller
             $reference = Report::query()
                 ->whereKey((int) $ref)
                 ->where('type', \App\Enums\ReportType::Lost)
+                ->where('status', \App\Enums\ReportStatus::Open)
                 ->first();
         }
 
@@ -79,7 +80,7 @@ class ReportPageController extends Controller
             'report' => $report,
             'categories' => ItemCategory::cachedActive(),
             'savedIds' => $viewer
-                ? $viewer->savedReports()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
+                ? $viewer->savedReports()->listed()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
                 : [],
             'isOwner' => $report->isOwnedBy($viewer),
             'canClaim' => $viewer

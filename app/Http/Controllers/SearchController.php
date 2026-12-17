@@ -54,7 +54,7 @@ class SearchController extends Controller
             'reports' => $reports,
             'categories' => ItemCategory::cachedActive(),
             'savedIds' => $request->user()
-                ? $request->user()->savedReports()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
+                ? $request->user()->savedReports()->listed()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
                 : [],
             'filters' => [
                 'q' => (string) $request->query('q', ''),

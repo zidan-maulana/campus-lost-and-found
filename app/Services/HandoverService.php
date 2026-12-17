@@ -103,6 +103,7 @@ class HandoverService
 
         if ($report) {
             $report->update(['status' => ReportStatus::Resolved]);
+            $report->savedBy()->detach();
 
             // Klaim mengantre diakhiri tanpa sanksi (DEC-025 poin 6).
             $queued = Claim::query()

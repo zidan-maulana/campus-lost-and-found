@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Enums\ReportStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Report;
 use Illuminate\Http\JsonResponse;
@@ -15,6 +16,7 @@ class BookmarkApiController extends Controller
         $user = $request->user();
 
         $reports = Report::query()
+            ->listed()
             ->whereHas('savedBy', fn ($q) => $q->where('users.id', $user->id))
             ->with(['user', 'category'])
             ->latest()
@@ -29,10 +31,6 @@ class BookmarkApiController extends Controller
     {
         $user = $request->user();
 
-        if (! $report->status->isPubliclyVisible() && ! $report->isOwnedBy($user) && ! $user->isAdmin()) {
-            abort(404);
-        }
-
         $deleted = DB::table('saved_reports')
             ->where('user_id', $user->id)
             ->where('report_id', $report->id)
@@ -43,6 +41,10 @@ class BookmarkApiController extends Controller
                 'message' => 'Laporan dihapus dari daftar tersimpan.',
                 'saved' => false,
             ]);
+        }
+
+        if (! in_array($report->status, [ReportStatus::Open, ReportStatus::InHandover], true)) {
+            abort(404);
         }
 
         try {

@@ -108,6 +108,7 @@ class ReportService
     private function closeReferenceReport(Report $reference, Report $found, User $author): void
     {
         $reference->update(['status' => ReportStatus::Resolved]);
+        $reference->savedBy()->detach();
 
         if ($reference->user && (int) $reference->user->id !== (int) $author->id) {
             $this->notifications->send(
@@ -283,6 +284,7 @@ class ReportService
             }
 
             $locked->update(['status' => ReportStatus::Resolved]);
+            $locked->savedBy()->detach();
 
             return $locked->fresh();
         });

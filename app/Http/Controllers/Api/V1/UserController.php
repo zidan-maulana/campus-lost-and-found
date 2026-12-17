@@ -11,7 +11,6 @@ use App\Support\Api\V1Response;
 use App\Support\FindumbStorage;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Aktivitas & profil civitas — docs/API_CONTRACT.md §10 (my-reports, profile, settings).
@@ -49,7 +48,10 @@ class UserController extends Controller
                 'reports_resolved' => $reports->filter(fn (Report $r) => $r->status->value === 'resolved')->count(),
                 'claims_total' => $claims->count(),
                 'claims_active' => $claims->filter(fn (Claim $c) => in_array($c->status->value, ClaimStatus::activeValues(), true))->count(),
-                'bookmarks_total' => DB::table('saved_reports')->where('user_id', $user->id)->count(),
+                'bookmarks_total' => Report::query()
+                    ->listed()
+                    ->whereHas('savedBy', fn ($q) => $q->where('users.id', $user->id))
+                    ->count(),
             ],
             'reports' => $reports->map(fn (Report $r) => ApiPresenter::report($r, $user))->values()->all(),
             'claims' => $claims->map(fn (Claim $c) => array_merge(ApiPresenter::claim($c, $user), [

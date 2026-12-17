@@ -51,7 +51,7 @@ class HomeController extends Controller
             'featuredReports' => $featured,
             'categories' => ItemCategory::cachedActive(),
             'savedIds' => $viewer
-                ? $viewer->savedReports()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
+                ? $viewer->savedReports()->listed()->pluck('reports.id')->map(fn ($id) => (string) $id)->all()
                 : [],
             'stats' => [
                 'lost' => (int) ($counts['lost'] ?? 0),

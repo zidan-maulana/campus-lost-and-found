@@ -16,6 +16,7 @@ class SavedReportsController extends Controller
         $user = $request->user();
 
         $saved = Report::query()
+            ->listed()
             ->whereHas('savedBy', fn ($q) => $q->where('users.id', $user->id))
             ->with(['user', 'category'])
             ->withCount('claims')

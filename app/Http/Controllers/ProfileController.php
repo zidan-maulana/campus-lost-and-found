@@ -37,6 +37,7 @@ class ProfileController extends Controller
                 'resolved' => $user->reports()->where('status', 'resolved')->count(),
                 'active_claims' => $user->claims()->whereIn('status', ClaimStatus::activeValues())->count(),
                 'saved' => \App\Models\Report::query()
+                    ->listed()
                     ->whereHas('savedBy', fn ($q) => $q->where('users.id', $user->id))
                     ->count(),
                 'conversations' => \App\Models\Claim::query()

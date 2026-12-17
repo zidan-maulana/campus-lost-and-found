@@ -273,4 +273,101 @@ class RevisionFixesTest extends TestCase
 
         $this->actingAs($suspendedAdmin)->getJson('/api/v1/admin/overview')->assertStatus(403);
     }
+
+    public function test_completed_handover_removes_post_from_public_and_bookmark_surfaces(): void
+    {
+        $finder = User::factory()->create(['email_verified_at' => now()]);
+        $claimant = User::factory()->create(['email_verified_at' => now()]);
+        $watcher = User::factory()->create(['email_verified_at' => now()]);
+
+        $report = Report::factory()->found()->ownedBy($finder)->create([
+            'title' => 'Laptop ThinkPad Selesai',
+            'status' => ReportStatus::Open,
+        ]);
+
+        // Watcher saves the report while active.
+        $this->actingAs($watcher)->postJson('/api/bookmarks/'.$report->id)->assertCreated();
+        $this->actingAs($watcher)->get('/saved-reports')->assertOk()->assertSee('Laptop ThinkPad Selesai');
+        $this->actingAs($watcher)->getJson('/api/bookmarks')->assertOk()->assertJsonCount(1, 'data');
+
+        // Claimant submits claim -> finder selects -> both confirm handover.
+        $this->actingAs($claimant)->postJson('/api/reports/'.$report->id.'/claims', [
+            'claim_reason' => 'Laptop saya, ada stiker kampus di penutup belakang.',
+        ])->assertCreated();
+
+        $claim = Claim::query()->where('report_id', $report->id)->firstOrFail();
+
+        $this->actingAs($finder)->postJson('/api/claims/'.$claim->id.'/select')->assertOk();
+        $this->actingAs($claimant)->postJson('/api/claims/'.$claim->id.'/confirm-handover')->assertOk();
+        $this->actingAs($finder)->postJson('/api/claims/'.$claim->id.'/confirm-handover')
+            ->assertOk()
+            ->assertJsonPath('completed', true);
+
+        $this->assertSame(ReportStatus::Resolved, $report->fresh()->status);
+
+        // Gone from all public feeds and catalogs (including explicit ?status=resolved).
+        $this->get('/')->assertOk()->assertDontSee('Laptop ThinkPad Selesai');
+        $this->get('/search')->assertOk()->assertDontSee('Laptop ThinkPad Selesai');
+        $this->getJson('/api/reports')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/reports?status=resolved')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/reports')->assertOk()->assertJsonPath('pagination.total', 0);
+        $this->getJson('/api/v1/reports?status=resolved')->assertOk()->assertJsonPath('pagination.total', 0);
+
+        // Bookmark cleaned up & cannot re-bookmark a completed posting.
+        $this->assertDatabaseMissing('saved_reports', [
+            'user_id' => $watcher->id,
+            'report_id' => $report->id,
+        ]);
+        $this->actingAs($watcher)->get('/saved-reports')->assertOk()->assertDontSee('Laptop ThinkPad Selesai');
+        $this->actingAs($watcher)->getJson('/api/bookmarks')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($watcher)->get('/profile')->assertOk()->assertViewHas('stats', fn (array $stats) => $stats['saved'] === 0);
+        $this->actingAs($watcher)->getJson('/api/v1/user/activities')->assertOk()->assertJsonPath('data.summary.bookmarks_total', 0);
+        $this->actingAs($watcher)->postJson('/api/bookmarks/'.$report->id)->assertNotFound();
+
+        // Pre-existing legacy bookmark row on a resolved report is still hidden & removable.
+        \Illuminate\Support\Facades\DB::table('saved_reports')->insert([
+            'user_id' => $watcher->id,
+            'report_id' => $report->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($watcher)->get('/saved-reports')->assertOk()->assertDontSee('Laptop ThinkPad Selesai');
+        $this->actingAs($watcher)->getJson('/api/bookmarks')->assertOk()->assertJsonCount(0, 'data');
+        $this->actingAs($watcher)->get('/profile')->assertOk()->assertViewHas('stats', fn (array $stats) => $stats['saved'] === 0);
+        $this->actingAs($watcher)->getJson('/api/v1/user/activities')->assertOk()->assertJsonPath('data.summary.bookmarks_total', 0);
+        $this->actingAs($watcher)->postJson('/api/bookmarks/'.$report->id)
+            ->assertOk()
+            ->assertJson(['saved' => false]);
+    }
+
+    public function test_resolved_lost_report_disappears_from_feeds_bookmarks_and_found_ref(): void
+    {
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $watcher = User::factory()->create(['email_verified_at' => now()]);
+
+        $lost = Report::factory()->lost()->ownedBy($owner)->create([
+            'title' => 'Kacamata Minus Hitam',
+            'status' => ReportStatus::Open,
+        ]);
+
+        $this->actingAs($watcher)->postJson('/api/bookmarks/'.$lost->id)->assertCreated();
+        $this->actingAs($owner)->postJson('/api/reports/'.$lost->id.'/resolve')->assertOk();
+
+        $this->get('/')->assertOk()->assertDontSee('Kacamata Minus Hitam');
+        $this->get('/search')->assertOk()->assertDontSee('Kacamata Minus Hitam');
+        $this->getJson('/api/reports')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/v1/reports?status=resolved')->assertOk()->assertJsonPath('pagination.total', 0);
+        $this->actingAs($watcher)->get('/saved-reports')->assertOk()->assertDontSee('Kacamata Minus Hitam');
+        $this->actingAs($watcher)->getJson('/api/bookmarks')->assertOk()->assertJsonCount(0, 'data');
+        $this->assertDatabaseMissing('saved_reports', [
+            'user_id' => $watcher->id,
+            'report_id' => $lost->id,
+        ]);
+
+        // ?ref= pointing to a resolved lost report does not pre-fill referenceReport.
+        $this->actingAs($watcher)->get('/report/found?ref='.$lost->id)
+            ->assertOk()
+            ->assertViewHas('referenceReport', null);
+    }
 }

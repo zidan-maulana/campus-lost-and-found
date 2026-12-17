@@ -44,7 +44,7 @@ class ReportController extends Controller
         ]);
 
         $query = Report::query()
-            ->publiclyVisible()
+            ->listed()
             ->with(['user', 'category'])
             ->withCount('claims')
             ->search($validated['q'] ?? null)
