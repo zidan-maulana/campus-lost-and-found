@@ -53,22 +53,29 @@ class NotificationService
     /** Pengingat 72 jam tanpa respons penemu (DEC-012). */
     public function claimReminder(Claim $claim): void
     {
-        $claimant = $claim->claimant;
-
-        if (! $claimant) {
-            return;
-        }
-
         $remaining = (int) max(0, config('findumb.claim.expiry_hours', 120) - config('findumb.claim.reminder_hours', 72));
 
-        $this->send(
-            $claimant,
-            'claim_reminder',
-            'Peringatan Masa Tunggu: '.$claim->report->title,
-            'Klaim Anda telah '.config('findumb.claim.reminder_hours', 72).' jam tanpa respons dari penemu. Sisa '.$remaining.' jam sebelum kedaluwarsa.',
-            $this->claimUrl($claim),
-            ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
-        );
+        if ($claimant = $claim->claimant) {
+            $this->send(
+                $claimant,
+                'claim_reminder',
+                'Peringatan Masa Tunggu: '.$claim->report->title,
+                'Klaim Anda telah '.config('findumb.claim.reminder_hours', 72).' jam tanpa respons dari penemu. Sisa '.$remaining.' jam sebelum kedaluwarsa.',
+                $this->claimUrl($claim),
+                ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
+            );
+        }
+
+        if ($finder = $claim->finder()) {
+            $this->send(
+                $finder,
+                'claim_reminder',
+                'Pengingat Klaim Belum Direspons: '.$claim->report->title,
+                'Ada klaim menunggu keputusan Anda selama '.config('findumb.claim.reminder_hours', 72).' jam. Sisa '.$remaining.' jam sebelum kedaluwarsa otomatis.',
+                $this->claimUrl($claim),
+                ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
+            );
+        }
     }
 
     /** Klaim kedaluwarsa otomatis 120 jam. */
@@ -123,12 +130,15 @@ class NotificationService
 
         $actorName = $actor?->name ?? 'Sistem';
 
+        $reportStillOpen = $claim->report?->status === \App\Enums\ReportStatus::Open;
+        $tail = $reportStillOpen ? ' Laporan kembali dapat menerima klaim lain.' : '';
+
         foreach ($recipients as $recipient) {
             $this->send(
                 $recipient,
                 'warning',
                 'Klaim Dibatalkan: '.$claim->report->title,
-                'Proses klaim dihentikan oleh '.$actorName.'. Laporan kembali dapat menerima klaim lain.',
+                'Proses klaim dihentikan oleh '.$actorName.'.'.$tail,
                 route('my.reports'),
                 ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
             );

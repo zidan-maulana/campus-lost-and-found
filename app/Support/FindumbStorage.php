@@ -15,9 +15,9 @@ class FindumbStorage
 {
     public static function disk(): string
     {
-        $url = (string) env('SUPABASE_URL');
-        $key = (string) env('SUPABASE_S3_ACCESS_KEY');
-        $secret = (string) env('SUPABASE_S3_SECRET_KEY');
+        $url = (string) config('filesystems.disks.supabase.endpoint', '');
+        $key = (string) config('filesystems.disks.supabase.key', '');
+        $secret = (string) config('filesystems.disks.supabase.secret', '');
 
         if ($url !== '' && ! str_contains($url, 'placeholder') && $key !== '' && $secret !== '') {
             return 'supabase';

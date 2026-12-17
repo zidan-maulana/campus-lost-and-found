@@ -22,6 +22,7 @@ class UpdateReportRequest extends FormRequest
             'title' => ['sometimes', 'string', 'min:3', 'max:150'],
             'category_id' => ['sometimes', 'nullable', 'integer', 'exists:item_categories,id'],
             'description' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'proof_question' => ['sometimes', 'nullable', 'string', 'max:255'],
             'campus_location' => ['sometimes', 'nullable', 'string', 'max:120'],
             'location' => ['sometimes', 'nullable', 'string', 'max:180'],
             'brand' => ['sometimes', 'nullable', 'string', 'max:120'],

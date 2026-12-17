@@ -1350,7 +1350,7 @@
                             <button type="button" onclick="openAbuseDetailModal('${item.id}')" class="px-3 py-1.5 rounded-lg border border-[#eaecf0] bg-white hover:bg-[#f9fafb] text-xs font-medium text-[#374151] shadow-2xs transition-all cursor-pointer">
                                 Tinjau
                             </button>
-                            <button type="button" onclick="openModerationActionModal('hide_report', 'report', '${item.target_id}', '${escapeHtml(item.target_title)}', 'Sembunyikan laporan dari publik')" class="px-3 py-1.5 rounded-lg bg-[#fee4e2]/70 hover:bg-[#fee4e2] text-[#d92d20] text-xs font-semibold transition-all cursor-pointer">
+                            <button type="button" onclick="openAbuseDetailModal('${escapeHtml(item.id)}')" class="px-3 py-1.5 rounded-lg bg-[#fee4e2]/70 hover:bg-[#fee4e2] text-[#d92d20] text-xs font-semibold transition-all cursor-pointer">
                                 Moderasi
                             </button>
                         </div>
@@ -1440,7 +1440,7 @@
                     <td class="font-mono font-medium text-[#111827] whitespace-nowrap">${r.id}</td>
                     <td>
                         <div class="font-medium text-[#111827]">${escapeHtml(r.reporter_name)}</div>
-                        <div class="text-[10px] text-[#9ca3af] font-mono">${r.reporter_nim}</div>
+                        <div class="text-[10px] text-[#9ca3af] font-mono">${escapeHtml(r.reporter_nim)}</div>
                     </td>
                     <td class="max-w-[150px]">
                         <div class="font-medium text-[#111827] truncate" title="${escapeHtml(r.target_title)}">${escapeHtml(r.target_title)}</div>
@@ -1454,17 +1454,17 @@
                     <td class="max-w-[180px]">
                         <p class="text-[11px] text-[#4b5563] line-clamp-2 leading-snug" title="${escapeHtml(r.description)}">${escapeHtml(r.description)}</p>
                     </td>
-                    <td class="text-[11px] text-[#6b7280] whitespace-nowrap">${r.date}</td>
+                    <td class="text-[11px] text-[#6b7280] whitespace-nowrap">${escapeHtml(r.date)}</td>
                     <td class="whitespace-nowrap">${statusBadge}</td>
                     <td class="text-right whitespace-nowrap">
                         <div class="flex items-center justify-end gap-1">
-                            <button type="button" onclick="openAbuseDetailModal('${r.id}')" class="p-1 text-[#6b7280] hover:text-[#111827]" title="Lihat Detail">
+                            <button type="button" onclick="openAbuseDetailModal('${escapeHtml(r.id)}')" class="p-1 text-[#6b7280] hover:text-[#111827]" title="Lihat Detail">
                                 <i data-lucide="eye" class="w-4 h-4"></i>
                             </button>
-                            <button type="button" onclick="openModerationActionModal('hide_report', 'report', '${r.target_id}', '${escapeHtml(r.target_title)}', 'Sembunyikan laporan dari publik')" class="p-1 text-rose-600 hover:text-rose-800" title="Sembunyikan Laporan">
+                            <button type="button" onclick="openAbuseDetailModal('${escapeHtml(r.id)}')" class="p-1 text-rose-600 hover:text-rose-800" title="Moderasi Aduan">
                                 <i data-lucide="eye-off" class="w-4 h-4"></i>
                             </button>
-                            <button type="button" onclick="openModerationActionModal('suspend_user', 'user', '${r.reporter_nim}', '${escapeHtml(r.target_title)}', 'Tangguhkan akun pelanggar')" class="p-1 text-amber-600 hover:text-amber-800" title="Tangguhkan Akun">
+                            <button type="button" onclick="openAbuseDetailModal('${r.id}')" class="p-1 text-amber-600 hover:text-amber-800" title="Tinjau Aduan &amp; Akun Pelanggar">
                                 <i data-lucide="user-x" class="w-4 h-4"></i>
                             </button>
                             <button type="button" onclick="dismissAbuseReportDirect('${r.id}')" class="p-1 text-emerald-600 hover:text-emerald-800" title="Tandai Selesai">
@@ -1738,26 +1738,22 @@
                             <i data-lucide="map-pin" class="w-3 h-3 inline-block mr-1 text-[#9ca3af]"></i>${escapeHtml(item.location)}
                         </div>
                     </td>
-                    <td class="py-3 px-3 text-[11px] text-[#6b7280] whitespace-nowrap font-mono">${item.date}</td>
+                    <td class="py-3 px-3 text-[11px] text-[#6b7280] whitespace-nowrap font-mono">${escapeHtml(item.date)}</td>
                     <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
                     <td class="py-3 px-4 text-right whitespace-nowrap">
                         <div class="flex items-center justify-end gap-1.5">
-                            <button type="button" onclick="openReportDetailModal('${item.id}')" class="px-2.5 py-1 rounded-lg border border-[#eaecf0] hover:bg-[#f0f7fd] text-[#1572b8] font-semibold text-[11px] transition-colors" title="Lihat detail laporan">
+                            <button type="button" onclick="openReportDetailModal('${escapeHtml(item.id)}')" class="px-2.5 py-1 rounded-lg border border-[#eaecf0] hover:bg-[#f0f7fd] text-[#1572b8] font-semibold text-[11px] transition-colors" title="Lihat detail laporan">
                                 Tinjau
                             </button>
-                            ${item.status === 'in_handover' ? `
-                                <button type="button" onclick="currentSelectedReportId='${item.id}'; updateReportStatusDirect('resolved');" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-semibold text-[11px] transition-colors" title="Konfirmasi serah terima selesai">
-                                    Serahkan
+                            ${item.status === 'hidden' ? `
+                                <button type="button" onclick="currentSelectedReportId='${escapeHtml(item.id)}'; updateReportStatusDirect('open');" class="px-2.5 py-1 rounded-lg border border-[#eaecf0] text-[#1572b8] hover:bg-[#f0f7fd] font-medium text-[11px] transition-colors" title="Tampilkan kembali">
+                                    Tampilkan
                                 </button>
-                            ` : item.status === 'open' ? `
-                                <button type="button" onclick="currentSelectedReportId='${item.id}'; updateReportStatusDirect('in_handover');" class="px-2 py-1 rounded-lg border border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 font-medium text-[11px] transition-colors" title="Tandai proses serah terima">
-                                    Proses
+                            ` : (item.status === 'open' || item.status === 'in_handover') ? `
+                                <button type="button" onclick="currentSelectedReportId='${escapeHtml(item.id)}'; updateReportStatusDirect('hidden');" class="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium text-[11px] transition-colors" title="Sembunyikan dari katalog publik">
+                                    Sembunyikan
                                 </button>
-                            ` : `
-                                <button type="button" onclick="currentSelectedReportId='${item.id}'; updateReportStatusDirect('open');" class="px-2 py-1 rounded-lg border border-[#eaecf0] text-[#6b7280] hover:bg-[#f3f4f6] font-medium text-[11px] transition-colors" title="Buka kembali">
-                                    Buka
-                                </button>
-                            `}
+                            ` : ''}
                         </div>
                     </td>
                 </tr>
@@ -1908,7 +1904,7 @@
                     <td class="py-3 px-3.5">
                         <div class="flex items-center gap-2.5">
                             <div class="w-8 h-8 rounded-full ${avatarStyle} border flex items-center justify-center font-bold text-xs shrink-0">
-                                ${initials}
+                                ${escapeHtml(initials)}
                             </div>
                             <div class="min-w-0">
                                 <div class="font-semibold text-xs text-[#111827]">${escapeHtml(u.name)}</div>
@@ -1917,7 +1913,7 @@
                         </div>
                     </td>
                     <td class="py-3 px-2.5 whitespace-nowrap">
-                        <span class="font-mono text-xs text-[#374151] px-2 py-0.5 rounded bg-[#f9fafb] border border-[#eaecf0] inline-block font-medium">${u.nim}</span>
+                        <span class="font-mono text-xs text-[#374151] px-2 py-0.5 rounded bg-[#f9fafb] border border-[#eaecf0] inline-block font-medium">${escapeHtml(u.nim)}</span>
                     </td>
                     <td class="py-3 px-2.5">
                         <div class="text-xs font-medium text-[#111827]">${escapeHtml(u.faculty)}</div>
@@ -1978,7 +1974,7 @@
         emptyEl.classList.add('hidden');
         tbody.innerHTML = filtered.map(log => `
             <tr>
-                <td class="font-mono text-[11px] text-[#6b7280] whitespace-nowrap">${log.timestamp}</td>
+                <td class="font-mono text-[11px] text-[#6b7280] whitespace-nowrap">${escapeHtml(log.timestamp)}</td>
                 <td>
                     <div class="font-medium text-[#111827]">${escapeHtml(log.admin_name)}</div>
                     <div class="text-[10px] text-[#9ca3af] font-mono">${escapeHtml(log.admin_email)}</div>

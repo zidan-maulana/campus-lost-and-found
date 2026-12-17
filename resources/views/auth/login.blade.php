@@ -461,6 +461,83 @@
             line-height: 1.45;
         }
 
+        /* Modal Lupa Kata Sandi */
+        .auth-modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.5);
+            backdrop-filter: blur(4px);
+            -webkit-backdrop-filter: blur(4px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+        }
+        .auth-modal-overlay.active { display: flex; }
+        .auth-modal-card {
+            background: #ffffff;
+            border-radius: 22px;
+            width: 100%;
+            max-width: 390px;
+            padding: 1.5rem 1.4rem;
+            box-shadow: 0 20px 35px rgba(15, 23, 42, 0.18);
+            border: 1px solid #e2e8f0;
+            box-sizing: border-box;
+        }
+        .auth-modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 0.75rem;
+            margin-bottom: 0.65rem;
+        }
+        .auth-modal-title {
+            font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            font-size: 1.12rem;
+            font-weight: 700;
+            color: #0b192c;
+            margin: 0;
+        }
+        .auth-modal-close {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            background: #f1f5f9;
+            border: none;
+            color: #64748b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+        .auth-modal-close:hover { background: #e2e8f0; color: #0f172a; }
+        .auth-modal-desc {
+            font-size: 0.81rem;
+            color: #64748b;
+            line-height: 1.45;
+            margin: 0 0 1rem 0;
+        }
+        .auth-modal-links {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-top: 0.4rem;
+            font-size: 0.78rem;
+        }
+        .auth-modal-link-btn {
+            background: none;
+            border: none;
+            padding: 0;
+            font-family: inherit;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: #1572b8;
+            cursor: pointer;
+        }
+        .auth-modal-link-btn.muted { color: #64748b; font-weight: 500; }
+
         /* Mobile Adjustments */
         @media (max-width: 480px) {
             body {
@@ -565,11 +642,13 @@
             </div>
         @endif
 
-        @if (session('success'))
+        @if (session('success') || session('status'))
             <div class="auth-alert-success" role="status">
-                {{ session('success') }}
+                {{ session('success') ?? session('status') }}
             </div>
         @endif
+
+        <div id="user-login-ajax-success" class="auth-alert-success" style="display: none;" role="status"></div>
 
         <!-- Form 1: Mode Masuk (Login) -->
         <form id="form-login" 
@@ -578,6 +657,7 @@
               class="auth-form" 
               style="display: {{ !$isRegisterMode ? 'flex' : 'none' }};">
             @csrf
+            <input type="hidden" name="redirect" value="{{ request()->query('redirect', '') }}">
 
             <!-- Alamat Email -->
             <div class="auth-input-group">
@@ -587,6 +667,7 @@
                 </svg>
                 <input type="email" 
                        name="email" 
+                       id="login-email-input"
                        value="{{ old('email') }}" 
                        class="auth-input" 
                        placeholder="Masukkan email kampus (@mercubuana.ac.id)" 
@@ -625,9 +706,9 @@
                     <input type="checkbox" name="remember" class="auth-remember-input" {{ old('remember') ? 'checked' : '' }}>
                     <span>Ingat saya</span>
                 </label>
-                <a href="javascript:void(0)" onclick="alert('Silakan hubungi administrator platform UMBFind untuk pemulihan akun civitas.')" class="auth-forgot-link">
+                <button type="button" onclick="openUserForgotPasswordModal()" class="auth-forgot-link" style="background:none;border:none;padding:0;font-family:inherit;font-size:0.8rem;cursor:pointer;">
                     Lupa kata sandi?
-                </a>
+                </button>
             </div>
 
             <!-- Tombol Masuk -->
@@ -695,6 +776,7 @@
                 </svg>
                 <input type="email" 
                        name="email" 
+                       id="register-email-input"
                        value="{{ old('email') }}" 
                        class="auth-input" 
                        placeholder="Masukkan email kampus (@mercubuana.ac.id)" 
@@ -768,6 +850,86 @@
 
     </div>
 
+    <!-- Modal Lupa Kata Sandi Civitas (2 Langkah OTP) -->
+    <div id="modal-user-forgot" class="auth-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="user-forgot-title" onclick="if(event.target === this) closeUserForgotPasswordModal()">
+        <div class="auth-modal-card">
+            <div class="auth-modal-header">
+                <h2 class="auth-modal-title" id="user-forgot-title">Lupa Kata Sandi</h2>
+                <button type="button" class="auth-modal-close" onclick="closeUserForgotPasswordModal()" aria-label="Tutup">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+
+            <div id="user-forgot-error" class="auth-alert-error" style="display: none; margin-bottom: 0.8rem;" role="alert"></div>
+
+            <div id="user-forgot-step-1">
+                <p class="auth-modal-desc">
+                    Masukkan email kampusmu. Kami akan mengirim kode OTP 6 digit untuk reset kata sandi.
+                </p>
+                <form onsubmit="handleUserSendResetOtp(event)" class="auth-form">
+                    <div class="auth-input-group">
+                        <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"></path>
+                            <polyline points="22,6 12,13 2,6"></polyline>
+                        </svg>
+                        <input type="email" id="user-forgot-email" class="auth-input" placeholder="Email kampus (@mercubuana.ac.id)" required autocomplete="email">
+                    </div>
+                    <button type="submit" class="auth-submit-btn" id="btn-user-send-otp">
+                        Kirim Kode OTP
+                    </button>
+                </form>
+            </div>
+
+            <div id="user-forgot-step-2" style="display: none;">
+                <p class="auth-modal-desc">
+                    Masukkan kode 6 digit yang dikirim ke <strong id="user-forgot-target" style="color:#0c487b;word-break:break-all;"></strong>.
+                </p>
+                <form onsubmit="handleUserVerifyReset(event)" class="auth-form">
+                    <input type="text" id="user-forgot-otp" class="auth-input" placeholder="000000" maxlength="6" pattern="[0-9]{6}" inputmode="numeric" required style="padding:0 0.85rem;text-align:center;letter-spacing:0.35em;font-size:1.1rem;font-weight:700;">
+
+                    <div class="auth-input-group">
+                        <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                        </svg>
+                        <input type="password" id="user-forgot-password" class="auth-input has-toggle" placeholder="Kata sandi baru (min. 8 karakter)" minlength="8" required autocomplete="new-password">
+                        <button type="button" class="auth-password-toggle" onclick="togglePasswordVisibility('user-forgot-password', this)" aria-label="Tampilkan sandi">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <div class="auth-input-group">
+                        <svg class="auth-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                        </svg>
+                        <input type="password" id="user-forgot-password-confirm" class="auth-input has-toggle" placeholder="Ulangi kata sandi baru" minlength="8" required autocomplete="new-password">
+                        <button type="button" class="auth-password-toggle" onclick="togglePasswordVisibility('user-forgot-password-confirm', this)" aria-label="Tampilkan konfirmasi sandi">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                                <circle cx="12" cy="12" r="3"></circle>
+                            </svg>
+                        </button>
+                    </div>
+
+                    <button type="submit" class="auth-submit-btn" id="btn-user-reset-submit">
+                        Simpan Kata Sandi Baru
+                    </button>
+
+                    <div class="auth-modal-links">
+                        <button type="button" id="btn-user-resend-otp" class="auth-modal-link-btn" onclick="resendUserResetOtp()">Kirim Ulang OTP</button>
+                        <button type="button" class="auth-modal-link-btn muted" onclick="userForgotBackToStep1()">Ganti Email</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <script>
         // Switch between Masuk and Daftar tabs seamlessly
         function switchAuthTab(targetMode) {
@@ -836,6 +998,193 @@
                         <circle cx="12" cy="12" r="3"></circle>
                     </svg>
                 `;
+            }
+        }
+
+        // Lupa Kata Sandi Civitas (OTP 2 langkah)
+        const USER_CSRF = '{{ csrf_token() }}';
+        let userResetEmail = '';
+        let userResendTimer = null;
+
+        function openUserForgotPasswordModal() {
+            const loginEmail = document.getElementById('login-email-input')?.value.trim() || '';
+            if (loginEmail) document.getElementById('user-forgot-email').value = loginEmail;
+            userForgotBackToStep1();
+            document.getElementById('modal-user-forgot').classList.add('active');
+        }
+
+        function closeUserForgotPasswordModal() {
+            document.getElementById('modal-user-forgot').classList.remove('active');
+            if (userResendTimer) clearInterval(userResendTimer);
+        }
+
+        function showUserForgotError(msg) {
+            const el = document.getElementById('user-forgot-error');
+            el.textContent = msg;
+            el.style.display = 'block';
+        }
+
+        function hideUserForgotError() {
+            const el = document.getElementById('user-forgot-error');
+            el.textContent = '';
+            el.style.display = 'none';
+        }
+
+        function userForgotBackToStep1() {
+            hideUserForgotError();
+            document.getElementById('user-forgot-step-1').style.display = 'block';
+            document.getElementById('user-forgot-step-2').style.display = 'none';
+            document.getElementById('user-forgot-title').textContent = 'Lupa Kata Sandi';
+            if (userResendTimer) clearInterval(userResendTimer);
+        }
+
+        function startUserResendCooldown(seconds) {
+            const btn = document.getElementById('btn-user-resend-otp');
+            let left = seconds;
+            btn.disabled = true;
+            btn.style.color = '#94a3b8';
+            btn.textContent = `Kirim Ulang (${left}s)`;
+            if (userResendTimer) clearInterval(userResendTimer);
+            userResendTimer = setInterval(() => {
+                left--;
+                if (left <= 0) {
+                    clearInterval(userResendTimer);
+                    btn.disabled = false;
+                    btn.style.color = '#1572b8';
+                    btn.textContent = 'Kirim Ulang OTP';
+                } else {
+                    btn.textContent = `Kirim Ulang (${left}s)`;
+                }
+            }, 1000);
+        }
+
+        async function handleUserSendResetOtp(e) {
+            e.preventDefault();
+            hideUserForgotError();
+            const email = document.getElementById('user-forgot-email').value.trim();
+            if (!email) return;
+
+            const btn = document.getElementById('btn-user-send-otp');
+            btn.disabled = true;
+            btn.textContent = 'Mengirim...';
+
+            try {
+                const res = await fetch('{{ route("password.forgot.otp") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': USER_CSRF,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ email }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showUserForgotError(data.message || 'Gagal mengirim kode OTP.');
+                    return;
+                }
+                userResetEmail = email;
+                document.getElementById('user-forgot-target').textContent = email;
+                document.getElementById('user-forgot-step-1').style.display = 'none';
+                document.getElementById('user-forgot-step-2').style.display = 'block';
+                document.getElementById('user-forgot-title').textContent = 'Reset Kata Sandi';
+                document.getElementById('user-forgot-otp').value = '';
+                document.getElementById('user-forgot-password').value = '';
+                document.getElementById('user-forgot-password-confirm').value = '';
+                document.getElementById('user-forgot-otp').focus();
+                startUserResendCooldown(60);
+            } catch (err) {
+                showUserForgotError('Terjadi kesalahan koneksi. Coba lagi.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Kirim Kode OTP';
+            }
+        }
+
+        async function resendUserResetOtp() {
+            if (!userResetEmail) return;
+            const btn = document.getElementById('btn-user-resend-otp');
+            if (btn.disabled) return;
+            hideUserForgotError();
+            btn.disabled = true;
+            btn.textContent = 'Mengirim...';
+            try {
+                const res = await fetch('{{ route("password.forgot.otp") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': USER_CSRF,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({ email: userResetEmail }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    showUserForgotError(data.message || 'Gagal mengirim ulang OTP.');
+                    btn.disabled = false;
+                    btn.textContent = 'Kirim Ulang OTP';
+                    return;
+                }
+                startUserResendCooldown(60);
+            } catch (err) {
+                showUserForgotError('Gagal terhubung ke server.');
+                btn.disabled = false;
+                btn.textContent = 'Kirim Ulang OTP';
+            }
+        }
+
+        async function handleUserVerifyReset(e) {
+            e.preventDefault();
+            hideUserForgotError();
+            const otp = document.getElementById('user-forgot-otp').value.trim();
+            const password = document.getElementById('user-forgot-password').value;
+            const password_confirmation = document.getElementById('user-forgot-password-confirm').value;
+
+            if (password !== password_confirmation) {
+                showUserForgotError('Konfirmasi kata sandi tidak cocok.');
+                return;
+            }
+
+            const btn = document.getElementById('btn-user-reset-submit');
+            btn.disabled = true;
+            btn.textContent = 'Menyimpan...';
+
+            try {
+                const res = await fetch('{{ route("password.forgot.reset") }}', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': USER_CSRF,
+                        'Accept': 'application/json',
+                    },
+                    body: JSON.stringify({
+                        email: userResetEmail,
+                        otp,
+                        password,
+                        password_confirmation,
+                    }),
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.success) {
+                    const errVals = data && data.errors ? Object.values(data.errors) : [];
+                    const firstErr = errVals.length && Array.isArray(errVals[0]) ? errVals[0][0] : null;
+                    showUserForgotError(firstErr || data.message || 'Reset kata sandi gagal.');
+                    return;
+                }
+                closeUserForgotPasswordModal();
+                switchAuthTab('login');
+                const okBanner = document.getElementById('user-login-ajax-success');
+                okBanner.textContent = data.message || 'Kata sandi berhasil diperbarui.';
+                okBanner.style.display = 'block';
+                document.getElementById('login-email-input').value = userResetEmail;
+                const pwdInput = document.getElementById('login-password-input');
+                pwdInput.value = '';
+                pwdInput.focus();
+            } catch (err) {
+                showUserForgotError('Terjadi kesalahan koneksi. Coba lagi.');
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Simpan Kata Sandi Baru';
             }
         }
     </script>

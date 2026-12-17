@@ -106,11 +106,21 @@ class AdminDashboardController extends Controller
         $code = $user->issueEmailOtp(15);
 
         try {
-            Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+            Mail::to($user->email)->send(new OtpCodeMail($user, $code, 'reset'));
         } catch (\Throwable $e) {
-            Log::warning('Gagal kirim email OTP reset admin ke '.$user->email.': '.$e->getMessage(), [
-                'otp_code' => $code,
+            $user->forceFill([
+                'email_otp_hash' => null,
+                'email_otp_expires_at' => null,
+                'email_otp_attempts' => 0,
+            ])->save();
+            Log::error('Gagal kirim email OTP reset admin: '.$e->getMessage(), [
+                'email_hash' => hash('sha256', $user->email),
             ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Gagal mengirim email kode OTP saat ini. Silakan coba beberapa saat lagi.',
+            ], 500);
         }
 
         $request->session()->put('admin_password_reset_email', $user->email);
@@ -129,24 +139,33 @@ class AdminDashboardController extends Controller
     {
         $validated = $request->validate([
             'email' => ['required', 'string', 'email'],
-            'otp' => ['required', 'string', 'size:6'],
+            'otp' => ['required', 'string', 'digits:6'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
             'email.required' => 'Email administrator wajib diisi.',
             'otp.required' => 'Kode OTP wajib diisi.',
-            'otp.size' => 'Kode OTP harus terdiri dari 6 digit angka.',
+            'otp.digits' => 'Kode OTP harus terdiri dari 6 digit angka.',
             'password.required' => 'Kata sandi baru wajib diisi.',
             'password.min' => 'Kata sandi baru minimal 8 karakter.',
             'password.confirmed' => 'Konfirmasi kata sandi tidak cocok.',
         ]);
 
         $email = strtolower(trim($validated['email']));
-        $user = User::where('email', $email)->first();
+        $sessionEmail = $request->session()->get('admin_password_reset_email');
 
-        if (! $user || ! $user->isAdmin()) {
+        if (! $sessionEmail || $sessionEmail !== $email) {
             return response()->json([
                 'success' => false,
-                'message' => 'Akun administrator tidak ditemukan.',
+                'message' => 'Sesi reset kata sandi tidak valid. Silakan minta kode OTP baru.',
+            ], 422);
+        }
+
+        $user = User::where('email', $email)->first();
+
+        if (! $user || ! $user->isAdmin() || ! $user->isActive()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Akun administrator tidak ditemukan atau sedang ditangguhkan.',
             ], 422);
         }
 
@@ -159,6 +178,7 @@ class AdminDashboardController extends Controller
 
         $user->forceFill([
             'password' => Hash::make($validated['password']),
+            'remember_token' => \Illuminate\Support\Str::random(60),
         ])->save();
 
         $request->session()->forget('admin_password_reset_email');
@@ -360,7 +380,7 @@ class AdminDashboardController extends Controller
         }
 
         if ($type === 'chat_message') {
-            $message = \App\Models\ChatMessage::whereKey($abuse->target_id)->value('body');
+            $message = \App\Models\ChatMessage::whereKey($abuse->target_id)->value('message');
 
             return $message ? 'Pesan: '.mb_strimwidth((string) $message, 0, 60, '…') : 'Pesan chat #'.$abuse->target_id;
         }

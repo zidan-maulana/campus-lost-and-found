@@ -79,6 +79,7 @@ class ApiPresenter
 
         if ($withRelations) {
             $payload['claims'] = $report->claims
+                ->filter(fn (Claim $claim) => $viewer !== null && ($report->isOwnedBy($viewer) || $claim->isParticipant($viewer) || $viewer->isAdmin()))
                 ->map(fn (Claim $claim) => self::claim($claim, $viewer))
                 ->values()
                 ->all();
@@ -92,10 +93,12 @@ class ApiPresenter
      */
     public static function claim(Claim $claim, ?User $viewer = null): array
     {
+        $isAllowedDetail = $viewer !== null && ($claim->isParticipant($viewer) || $viewer->isAdmin());
+
         $payload = [
             'id' => (int) $claim->id,
             'report_id' => (int) $claim->report_id,
-            'claimant' => $claim->claimant ? [
+            'claimant' => $isAllowedDetail && $claim->claimant ? [
                 'id' => (int) $claim->claimant->id,
                 'name' => $claim->claimant->name,
                 'initials' => $claim->claimant->initials(),
@@ -104,8 +107,8 @@ class ApiPresenter
             'submitted_at' => $claim->submitted_at?->toIso8601String(),
             'resolved_at' => $claim->resolved_at?->toIso8601String(),
             'expires_at' => $claim->expiresAt()?->toIso8601String(),
-            'cancellation_reason' => $claim->cancellation_reason,
-            'rejection_reason' => $claim->rejection_reason,
+            'cancellation_reason' => $isAllowedDetail ? $claim->cancellation_reason : null,
+            'rejection_reason' => $isAllowedDetail ? $claim->rejection_reason : null,
             'confirmations_count' => (int) ($claim->confirmations_count ?? $claim->confirmations()->count()),
             'i_am_claimant' => $claim->isClaimant($viewer),
             'i_am_finder' => $claim->isFinder($viewer),

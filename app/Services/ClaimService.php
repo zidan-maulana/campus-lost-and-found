@@ -46,9 +46,6 @@ class ClaimService
             throw new BusinessRuleException('Laporan ini sudah tidak menerima klaim baru.');
         }
 
-        $this->assertNoActiveClaim($claimant);
-        $this->assertNotBlockedFromReclaiming($claimant, $report);
-
         try {
             return DB::transaction(function () use ($claimant, $report, $payload) {
                 // Lock laporan agar tidak ada klaim ganda saat bersamaan.
@@ -58,8 +55,9 @@ class ClaimService
                     throw new BusinessRuleException('Laporan ini sudah tidak menerima klaim baru.');
                 }
 
-                // Cek ulang di dalam transaksi (double-submit / klik ganda).
+                // Cek ulang di dalam transaksi (double-submit / klik ganda & BR-11).
                 $this->assertNoActiveClaim($claimant);
+                $this->assertNotBlockedFromReclaiming($claimant, $lockedReport);
 
                 $claim = Claim::create([
                     'report_id' => $lockedReport->id,
@@ -240,20 +238,28 @@ class ClaimService
             ->with(['report', 'claimant'])
             ->get();
 
+        $sent = 0;
+
         foreach ($claims as $claim) {
-            DB::transaction(function () use ($claim) {
+            $didSend = DB::transaction(function () use ($claim) {
                 $locked = Claim::whereKey($claim->id)->lockForUpdate()->first();
 
                 if (! $locked || $locked->status !== ClaimStatus::Submitted || $locked->response_notified_at) {
-                    return;
+                    return false;
                 }
 
                 $locked->update(['response_notified_at' => now()]);
                 $this->notifications->claimReminder($locked);
+
+                return true;
             });
+
+            if ($didSend) {
+                $sent++;
+            }
         }
 
-        return $claims->count();
+        return $sent;
     }
 
     /**

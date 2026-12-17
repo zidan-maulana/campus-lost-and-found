@@ -1351,7 +1351,7 @@
             const dotHtml = isUnread ? '<span class="unread-indicator-dot"></span>' : '';
 
             html += `
-                <article class="notif-row-item ${unreadClass}" id="item-${item.id}" onclick="handleCardClick(event, '${item.id}', '${item.target_url}')">
+                <article class="notif-row-item ${unreadClass}" id="item-${escapeHtml(item.id)}" data-target-url="${escapeHtml(item.target_url || '')}" onclick="handleCardClick(event, '${escapeHtml(item.id)}', this.dataset.targetUrl)">
                     <div class="notif-blue-icon">
                         <i data-lucide="${item.icon}"></i>
                     </div>
@@ -1606,10 +1606,14 @@
 
         SERVER_BOOKMARKS = bookmarks;
         if (IS_AUTHENTICATED) {
-            fetch(`{{ url('/api/bookmarks') }}/${id}/toggle`, {
+            fetch(`{{ url('/api/bookmarks') }}/${id}`, {
                 method: 'POST',
                 headers: { 'X-CSRF-TOKEN': window.FindUMB_CSRF || '', 'Accept': 'application/json' },
-            }).catch(() => {});
+            }).then(r => {
+                if (!r.ok) showToast('Gagal menyimpan perubahan bookmark.');
+            }).catch(() => {
+                showToast('Gagal menyimpan perubahan bookmark.');
+            });
         }
 
         syncDetailModalBookmarkState(id);

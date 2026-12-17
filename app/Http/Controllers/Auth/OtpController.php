@@ -42,10 +42,10 @@ class OtpController extends Controller
     public function verify(Request $request): RedirectResponse
     {
         $validated = $request->validate([
-            'otp' => ['required', 'string', 'size:6'],
+            'otp' => ['required', 'string', 'digits:6'],
         ], [
             'otp.required' => 'Kode OTP wajib diisi.',
-            'otp.size' => 'Kode OTP harus terdiri dari 6 digit angka.',
+            'otp.digits' => 'Kode OTP harus terdiri dari 6 digit angka.',
         ]);
 
         /** @var User $user */
@@ -78,15 +78,29 @@ class OtpController extends Controller
             return redirect()->route('home');
         }
 
-        $this->sendCode($user);
+        if (! $this->sendCode($user)) {
+            return back()->withErrors([
+                'otp' => 'Gagal mengirim email OTP saat ini. Silakan coba beberapa saat lagi.',
+            ]);
+        }
 
         return back()->with('status', 'Kode OTP baru telah dikirim ke email kampus Anda.');
     }
 
-    private function sendCode(User $user): void
+    private function sendCode(User $user): bool
     {
         $code = $user->issueEmailOtp();
 
-        Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+        try {
+            Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+
+            return true;
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal kirim email OTP verifikasi: '.$e->getMessage(), [
+                'user_id' => $user->id,
+            ]);
+
+            return false;
+        }
     }
 }

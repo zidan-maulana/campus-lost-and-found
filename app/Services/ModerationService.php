@@ -50,7 +50,14 @@ class ModerationService
         return DB::transaction(function () use ($admin, $report, $reason) {
             $locked = Report::whereKey($report->id)->lockForUpdate()->firstOrFail();
 
+            if (in_array($locked->status, [ReportStatus::Resolved, ReportStatus::Cancelled], true)) {
+                throw new BusinessRuleException('Laporan yang sudah selesai atau dibatalkan tidak dapat disembunyikan.');
+            }
+
             $locked->update(['status' => ReportStatus::Hidden]);
+
+            // DEC-027: bila laporan temuan yang disembunyikan terhubung ke laporan hilang, buka kembali laporan hilang.
+            $this->reopenReferenceReport($locked);
 
             // Klaim aktif pada laporan ini diakhiri tanpa sanksi bagi pengklaim.
             $this->cancelActiveClaims($locked, $admin, 'Laporan disembunyikan oleh administrator.');
@@ -150,6 +157,7 @@ class ModerationService
 
             foreach ($ownedReports as $report) {
                 $report->update(['status' => ReportStatus::Hidden]);
+                $this->reopenReferenceReport($report);
                 $this->cancelActiveClaims($report, $admin, 'Akun penemu dinonaktifkan oleh administrator.');
             }
 
@@ -208,6 +216,22 @@ class ModerationService
     }
 
     // ------------------------------------------------------------- internal
+
+    private function reopenReferenceReport(Report $found): void
+    {
+        if (! $found->isFound() || ! $found->reference_report_id) {
+            return;
+        }
+
+        $reference = Report::query()
+            ->whereKey($found->reference_report_id)
+            ->lockForUpdate()
+            ->first();
+
+        if ($reference && $reference->status === ReportStatus::Resolved) {
+            $reference->update(['status' => ReportStatus::Open]);
+        }
+    }
 
     private function cancelActiveClaims(Report $report, User $admin, string $reason): void
     {

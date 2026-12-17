@@ -6,7 +6,6 @@ use App\Enums\ClaimStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Claim;
 use App\Models\Report;
-use App\Models\SavedReport;
 use App\Support\Api\ApiPresenter;
 use App\Support\Api\V1Response;
 use App\Support\FindumbStorage;

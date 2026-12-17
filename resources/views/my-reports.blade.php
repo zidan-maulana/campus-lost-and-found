@@ -235,6 +235,17 @@
         color: #0284c7;
     }
 
+    .badge-handover {
+        background: #fef3c7;
+        color: #b45309;
+    }
+
+    .badge-cancelled,
+    .badge-hidden {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
     /* Card Actions Row: Hanya Titik 3 */
     .card-actions-row {
         display: flex;
@@ -1030,87 +1041,68 @@
         <button type="button" class="filter-segment-pill" onclick="setMyReportsFilter('resolved', this)">Selesai</button>
     </div>
 
-    <!-- 2. Reports List Container -->
-    <div class="my-reports-list" id="my-reports-list">
-        <article class="my-report-card" data-id="1" onclick="handleCardClick(event, '1')">
-            <img src="https://images.unsplash.com/photo-1511707171634-5f897ff02aa9?w=800&auto=format&fit=crop&q=80" alt="Samsung SM-A135F" class="my-report-thumb" loading="lazy">
-            <div class="my-report-info">
-                <div class="my-report-header-row">
-                    <h3 class="my-report-title">Samsung SM-A135F</h3>
-                    <span class="badge-status badge-lost">Hilang</span>
+    <!-- 2. Reports List Container (Server-rendered strictly for authenticated user) -->
+    <div class="my-reports-list" id="my-reports-list" style="{{ $reports->isEmpty() ? 'display:none;' : '' }}">
+        @foreach ($reports as $r)
+            @php
+                $ui = $r->toUiArray($viewer);
+                $statusVal = $ui['status'] ?? 'open';
+                $isResolved = in_array($statusVal, ['resolved', 'completed'], true);
+                [$badgeClass, $badgeText] = match (true) {
+                    $isResolved => ['badge-resolved', 'Selesai'],
+                    $statusVal === 'in_handover' => ['badge-handover', 'Serah Terima'],
+                    $statusVal === 'cancelled' => ['badge-cancelled', 'Dibatalkan'],
+                    $statusVal === 'hidden' => ['badge-hidden', 'Disembunyikan'],
+                    ($ui['type'] ?? 'lost') === 'found' => ['badge-found', 'Temuan'],
+                    default => ['badge-lost', 'Hilang'],
+                };
+            @endphp
+            <article class="my-report-card" data-id="{{ $ui['id'] }}" onclick="handleCardClick(event, '{{ $ui['id'] }}')">
+                <img src="{{ $ui['image'] }}" alt="{{ $ui['title'] }}" class="my-report-thumb" loading="lazy">
+                <div class="my-report-info">
+                    <div class="my-report-header-row">
+                        <h3 class="my-report-title">{{ $ui['title'] }}</h3>
+                        <span class="badge-status {{ $badgeClass }}">{{ $badgeText }}</span>
+                    </div>
+                    <div class="my-report-location">
+                        <i data-lucide="map-pin"></i>
+                        <span>{{ $ui['location_full'] ?: ($ui['location_campus'] ?: 'Kampus Meruya') }}</span>
+                    </div>
+                    <span class="my-report-date">{{ $ui['date_display'] ?: ($ui['date'] ?: 'Baru saja') }}</span>
                 </div>
-                <div class="my-report-location">
-                    <i data-lucide="map-pin"></i>
-                    <span>Kampus Meruya — Gedung Tower Lt. 7 R. 702</span>
-                </div>
-                <span class="my-report-date">20 Jun 2026</span>
-            </div>
-            <div class="my-report-aside">
-                <div class="card-actions-row" onclick="event.stopPropagation()">
-                    <div class="card-options-wrap">
-                        <button type="button" class="btn-card-action" title="Opsi Laporan" onclick="toggleCardOptions(event, '1')">
-                            <i data-lucide="more-vertical"></i>
-                        </button>
-                        <div class="card-options-menu" id="options-menu-1" onclick="event.stopPropagation()">
-                            <button type="button" class="card-option-item" onclick="openEditModal('1')">
-                                <i data-lucide="edit-3"></i>
-                                <span>Edit Laporan</span>
+                <div class="my-report-aside">
+                    <div class="card-actions-row" onclick="event.stopPropagation()">
+                        <div class="card-options-wrap">
+                            <button type="button" class="btn-card-action" title="Opsi Laporan" onclick="toggleCardOptions(event, '{{ $ui['id'] }}')">
+                                <i data-lucide="more-vertical"></i>
                             </button>
-                            <button type="button" class="card-option-item" onclick="confirmResolveStatus('1')">
-                                <i data-lucide="check-circle-2"></i>
-                                <span>Tandai Selesai</span>
-                            </button>
-                            <button type="button" class="card-option-item danger" onclick="openDeleteModal('1')">
-                                <i data-lucide="trash-2"></i>
-                                <span>Hapus Laporan</span>
-                            </button>
+                            <div class="card-options-menu" id="options-menu-{{ $ui['id'] }}" onclick="event.stopPropagation()">
+                                <button type="button" class="card-option-item" onclick="openEditModal('{{ $ui['id'] }}')">
+                                    <i data-lucide="edit-3"></i>
+                                    <span>Edit Laporan</span>
+                                </button>
+                                @if (! $isResolved && $statusVal === 'open' && ($ui['type'] ?? 'lost') === 'lost')
+                                    <button type="button" class="card-option-item" onclick="confirmResolveStatus('{{ $ui['id'] }}')">
+                                        <i data-lucide="check-circle-2"></i>
+                                        <span>Tandai Selesai</span>
+                                    </button>
+                                @endif
+                                @if (! in_array($statusVal, ['resolved', 'cancelled', 'in_handover'], true))
+                                    <button type="button" class="card-option-item danger" onclick="openDeleteModal('{{ $ui['id'] }}')">
+                                        <i data-lucide="trash-2"></i>
+                                        <span>Hapus Laporan</span>
+                                    </button>
+                                @endif
+                            </div>
                         </div>
                     </div>
                 </div>
-            </div>
-        </article>
-
-        <article class="my-report-card" data-id="5" onclick="handleCardClick(event, '5')">
-            <img src="https://images.unsplash.com/photo-1605100804763-247f67b3557e?w=800&auto=format&fit=crop&q=80" alt="Cincin Emas Berlian" class="my-report-thumb" loading="lazy">
-            <div class="my-report-info">
-                <div class="my-report-header-row">
-                    <h3 class="my-report-title">Cincin Emas Berlian</h3>
-                    <span class="badge-status badge-lost">Hilang</span>
-                </div>
-                <div class="my-report-location">
-                    <i data-lucide="map-pin"></i>
-                    <span>Kampus Meruya — Parkir Barat Kampus Meruya</span>
-                </div>
-                <span class="my-report-date">15 Jan 2026</span>
-            </div>
-            <div class="my-report-aside">
-                <div class="card-actions-row" onclick="event.stopPropagation()">
-                    <div class="card-options-wrap">
-                        <button type="button" class="btn-card-action" title="Opsi Laporan" onclick="toggleCardOptions(event, '5')">
-                            <i data-lucide="more-vertical"></i>
-                        </button>
-                        <div class="card-options-menu" id="options-menu-5" onclick="event.stopPropagation()">
-                            <button type="button" class="card-option-item" onclick="openEditModal('5')">
-                                <i data-lucide="edit-3"></i>
-                                <span>Edit Laporan</span>
-                            </button>
-                            <button type="button" class="card-option-item" onclick="confirmResolveStatus('5')">
-                                <i data-lucide="check-circle-2"></i>
-                                <span>Tandai Selesai</span>
-                            </button>
-                            <button type="button" class="card-option-item danger" onclick="openDeleteModal('5')">
-                                <i data-lucide="trash-2"></i>
-                                <span>Hapus Laporan</span>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </article>
+            </article>
+        @endforeach
     </div>
 
     <!-- 3. Empty State -->
-    <div class="my-reports-empty" id="my-reports-empty">
+    <div class="my-reports-empty" id="my-reports-empty" style="{{ $reports->isEmpty() ? 'display:flex;' : 'display:none;' }}">
         <div class="empty-icon-circle">
             <i data-lucide="folder-search"></i>
         </div>
@@ -1449,12 +1441,13 @@
         const emptyEl = document.getElementById('my-reports-empty');
         if (!listEl) return;
 
-        // Filter items
+        // Filter items (strictly own reports from SERVER_REPORTS)
         const filtered = reports.filter(r => {
+            if (r.is_mine === false) return false;
             if (currentFilter === 'all') return true;
             if (currentFilter === 'resolved') return r.status === 'resolved' || r.status === 'completed';
-            if (currentFilter === 'lost') return r.type === 'lost' && r.status !== 'resolved';
-            if (currentFilter === 'found') return r.type === 'found' && r.status !== 'resolved';
+            if (currentFilter === 'lost') return r.type === 'lost' && r.status !== 'resolved' && r.status !== 'completed';
+            if (currentFilter === 'found') return r.type === 'found' && r.status !== 'resolved' && r.status !== 'completed';
             return true;
         });
 
@@ -1472,11 +1465,19 @@
             let badgeHtml = '<span class="badge-status badge-lost">Hilang</span>';
             if (r.status === 'resolved' || r.status === 'completed') {
                 badgeHtml = '<span class="badge-status badge-resolved">Selesai</span>';
+            } else if (r.status === 'in_handover') {
+                badgeHtml = '<span class="badge-status badge-handover">Serah Terima</span>';
+            } else if (r.status === 'cancelled') {
+                badgeHtml = '<span class="badge-status badge-cancelled">Dibatalkan</span>';
+            } else if (r.status === 'hidden') {
+                badgeHtml = '<span class="badge-status badge-hidden">Disembunyikan</span>';
             } else if (r.type === 'found') {
                 badgeHtml = '<span class="badge-status badge-found">Temuan</span>';
             }
 
             const isResolved = r.status === 'resolved' || r.status === 'completed';
+            const canResolve = !isResolved && r.status === 'open' && r.type === 'lost';
+            const canDelete = !['resolved', 'completed', 'cancelled', 'in_handover'].includes(r.status);
 
             return `
                 <article class="my-report-card" data-id="${r.id}" onclick="handleCardClick(event, '${r.id}')">
@@ -1504,11 +1505,11 @@
                                         <i data-lucide="edit-3"></i>
                                         <span>Edit Laporan</span>
                                     </button>
-                                    <button type="button" class="card-option-item" onclick="confirmResolveStatus('${r.id}')" ${isResolved ? 'style="display:none;"' : ''}>
-                                        <i data-lucide="${isResolved ? 'rotate-ccw' : 'check-circle-2'}"></i>
-                                        <span>${isResolved ? 'Buka Kembali' : 'Tandai Selesai'}</span>
+                                    <button type="button" class="card-option-item" onclick="confirmResolveStatus('${r.id}')" ${canResolve ? '' : 'style="display:none;"'}>
+                                        <i data-lucide="check-circle-2"></i>
+                                        <span>Tandai Selesai</span>
                                     </button>
-                                    <button type="button" class="card-option-item danger" onclick="openDeleteModal('${r.id}')">
+                                    <button type="button" class="card-option-item danger" onclick="openDeleteModal('${r.id}')" ${canDelete ? '' : 'style="display:none;"'}>
                                         <i data-lucide="trash-2"></i>
                                         <span>Hapus Laporan</span>
                                     </button>
@@ -1693,13 +1694,17 @@
     }
     function syncBookmarkToServer(id) {
         if (!IS_AUTHENTICATED) return;
-        fetch(`{{ url('/api/bookmarks') }}/${id}/toggle`, {
+        fetch(`{{ url('/api/bookmarks') }}/${id}`, {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': window.FindUMB_CSRF || '',
                 'Accept': 'application/json',
             },
-        }).catch(() => {});
+        }).then(r => {
+            if (!r.ok) showToast('Gagal menyimpan perubahan bookmark.');
+        }).catch(() => {
+            showToast('Gagal menyimpan perubahan bookmark.');
+        });
     }
 
 
@@ -1719,6 +1724,7 @@
         }
 
         setStoredBookmarks(bookmarks);
+        syncBookmarkToServer(id);
         syncDetailModalBookmarkState(id);
     }
 

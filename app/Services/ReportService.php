@@ -33,13 +33,12 @@ class ReportService
             ? $data['type']
             : ReportType::from((string) $data['type']);
 
-        // DEC-027 — satu barang = satu laporan aktif. Cegah laporan temuan ganda
-        // dari pengguna yang sama untuk barang yang sama.
-        if ($type === ReportType::Found) {
-            $this->assertNoDuplicateFoundReport($author, (string) $data['title']);
-        }
-
         return DB::transaction(function () use ($author, $data, $type, $photo) {
+            // DEC-027 — satu barang = satu laporan aktif (cek di dalam transaksi).
+            if ($type === ReportType::Found) {
+                $this->assertNoDuplicateFoundReport($author, (string) $data['title']);
+            }
+
             // DEC-027 — laporan temuan yang dibuat dari laporan hilang menutup
             // laporan hilang tersebut agar satu barang tidak tampil dua kali.
             $reference = $this->lockReferenceReport($data, $type);

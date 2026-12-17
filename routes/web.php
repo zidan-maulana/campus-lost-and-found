@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\ReportApiController;
 use App\Http\Controllers\Auth\AuthController;
 use App\Http\Controllers\Auth\EmailVerificationController;
 use App\Http\Controllers\Auth\OtpController;
+use App\Http\Controllers\Auth\PasswordResetOtpController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\MessageController;
 use App\Http\Controllers\MyReportsController;
@@ -48,7 +49,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('/report/found', [ReportPageController::class, 'createFound'])->name('report.found');
 });
 
-Route::get('/report/{report}', [ReportPageController::class, 'show'])->name('report.detail');
+Route::get('/report/{report}', [ReportPageController::class, 'show'])->whereNumber('report')->name('report.detail');
 
 /*
 |--------------------------------------------------------------------------
@@ -61,6 +62,8 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1')->name('login.post');
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register.post');
+    Route::post('/forgot-password/otp', [PasswordResetOtpController::class, 'sendOtp'])->middleware('throttle:5,1')->name('password.forgot.otp');
+    Route::post('/forgot-password/reset', [PasswordResetOtpController::class, 'resetPassword'])->middleware('throttle:10,1')->name('password.forgot.reset');
 });
 
 Route::post('/logout', [AuthController::class, 'logout'])
@@ -155,7 +158,7 @@ Route::prefix('api')->name('api.')->group(function () {
         Route::patch('/settings', [ProfileApiController::class, 'updateSettings'])->name('settings.update');
 
         // Pelaporan penyalahgunaan
-        Route::post('/abuse-reports', [AbuseReportApiController::class, 'store'])->name('abuse.store');
+        Route::post('/abuse-reports', [AbuseReportApiController::class, 'store'])->middleware('throttle:10,1')->name('abuse.store');
     });
 });
 

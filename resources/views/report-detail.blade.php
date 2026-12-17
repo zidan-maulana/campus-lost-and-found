@@ -450,20 +450,24 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
+        gap: 0.75rem;
         padding-bottom: 0.25rem;
     }
 
     .modal-title {
         font-family: var(--font-heading);
-        font-size: 1.1rem;
+        font-size: 1.08rem;
         font-weight: 700;
         color: #0f172a;
         margin: 0;
+        line-height: 1.3;
+        flex: 1;
+        min-width: 0;
     }
 
     .btn-modal-icon-close {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
         border-radius: 50%;
         background: #f1f5f9;
         border: none;
@@ -473,6 +477,14 @@
         color: #64748b;
         cursor: pointer;
         transition: var(--transition);
+        flex-shrink: 0;
+    }
+
+    .btn-modal-icon-close svg,
+    .btn-modal-icon-close .lucide {
+        width: 18px;
+        height: 18px;
+        stroke-width: 2.2;
     }
 
     .btn-modal-icon-close:hover {
@@ -616,16 +628,21 @@
     }
 
     /* --- Modal Ajukan Klaim (DEC-027) --- */
+    #modal-claim-report .modal-card {
+        gap: 0.9rem;
+        padding: 1.35rem;
+    }
+
     #modal-claim-report .input-field-group {
         display: flex;
         flex-direction: column;
         gap: 0.35rem;
-        margin-top: 0.75rem;
+        margin-top: 0;
     }
 
     #modal-claim-report .input-label {
-        font-size: 0.78rem;
-        font-weight: 700;
+        font-size: 0.8rem;
+        font-weight: 600;
         color: #334155;
     }
 
@@ -636,25 +653,102 @@
     #modal-claim-report .form-text-input {
         width: 100%;
         box-sizing: border-box;
-        border: 1px solid #e2e8f0;
+        border: 1px solid #cbd5e1;
         border-radius: 12px;
-        padding: 0.65rem 0.9rem;
-        font-family: inherit;
+        padding: 0.7rem 0.9rem;
+        font-family: var(--font-main);
         font-size: 0.85rem;
         color: #0f172a;
-        background: #ffffff;
+        background: #f8fafc;
         line-height: 1.45;
+        transition: var(--transition);
     }
 
     #modal-claim-report .form-text-input:focus {
         outline: none;
-        border-color: #3b82f6;
-        box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+        border-color: var(--primary);
+        background: #ffffff;
+        box-shadow: 0 0 0 3px rgba(21, 114, 184, 0.12);
+    }
+
+    .claim-file-picker {
+        display: flex;
+        align-items: center;
+        gap: 0.65rem;
+        border: 1.5px dashed #cbd5e1;
+        background: #f8fafc;
+        border-radius: 12px;
+        padding: 0.7rem 0.85rem;
+        cursor: pointer;
+        transition: var(--transition);
+    }
+
+    .claim-file-picker:hover {
+        border-color: var(--primary);
+        background: #f0f9ff;
+    }
+
+    .claim-file-picker-icon {
+        width: 36px;
+        height: 36px;
+        border-radius: 10px;
+        background: #e0f2fe;
+        color: var(--primary);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+    }
+
+    .claim-file-picker-icon svg,
+    .claim-file-picker-icon .lucide {
+        width: 18px;
+        height: 18px;
+    }
+
+    .claim-file-picker-meta {
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        gap: 0.1rem;
+    }
+
+    .claim-file-picker-name {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: #1e293b;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .claim-file-picker-hint {
+        font-size: 0.72rem;
+        color: #64748b;
+    }
+
+    .claim-file-clear {
+        display: none;
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: none;
+        background: #e2e8f0;
+        color: #475569;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+    }
+
+    .claim-file-clear.show {
+        display: flex;
     }
 
     #modal-claim-report .field-error-msg {
         display: none;
-        font-size: 0.72rem;
+        font-size: 0.73rem;
         font-weight: 600;
         color: #dc2626;
     }
@@ -670,7 +764,7 @@
 
     <!-- 1. Hero Image Container with Edge-to-Edge Visual & Lightbox Trigger -->
     <div class="detail-hero-wrapper" onclick="openImageLightbox(document.getElementById('detail-hero-img').src, document.getElementById('detail-title').textContent)" style="cursor: zoom-in;" title="Klik untuk lihat detail foto">
-        <img src="{{ $reportData['image'] ?? asset('images/samples/bag.png') }}" alt="Foto Barang" class="detail-hero-img" id="detail-hero-img">
+        <img src="{{ $reportData['image'] ?? asset('images/samples/real/tas-laptop.jpg') }}" alt="Foto Barang" class="detail-hero-img" id="detail-hero-img">
         
         <div class="desktop-detail-zoom-pill">
             <i data-lucide="zoom-in"></i>
@@ -897,47 +991,54 @@
     </div>
 </div>
 <!-- MODAL AJUKAN KLAIM (PR-04 + DEC-027: verifikasi & bukti foto) -->
-<div class="modal-backdrop" id="modal-claim-report" role="dialog" aria-modal="true" aria-hidden="true" style="z-index: 120;">
+<div class="modal-backdrop" id="modal-claim-report" role="dialog" aria-modal="true" aria-hidden="true" style="z-index: 120;" onclick="if(event.target === this) closeClaimModal()">
     <div class="modal-card" style="max-width: 420px;">
         <div class="modal-header-row">
             <h3 class="modal-title">Ajukan Klaim</h3>
-            <button type="button" class="btn-modal-close" onclick="closeClaimModal()" aria-label="Tutup">
+            <button type="button" class="btn-modal-icon-close" onclick="closeClaimModal()" aria-label="Tutup">
                 <i data-lucide="x"></i>
             </button>
         </div>
-        <p style="font-size: 0.8rem; color: #64748b; line-height: 1.45; margin: 0;">
-            Jelaskan mengapa barang ini milik Anda. Penemu akan memeriksa bukti ini sebelum menyetujui.
+        <p style="font-size: 0.81rem; color: #64748b; line-height: 1.45; margin: -0.25rem 0 0;">
+            Sertakan bukti kepemilikan agar penemu bisa memverifikasi klaimmu.
         </p>
 
-        <div id="claim-proof-question-box" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 0.7rem 0.85rem; margin-top: 0.85rem;">
-            <span style="display:block; font-size: 0.68rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: .04em;">Pertanyaan dari penemu</span>
-            <span id="claim-proof-question-text" style="display:block; font-size: 0.82rem; font-weight: 600; color: #0f172a; margin-top: .2rem;"></span>
+        <div id="claim-proof-question-box" style="display: none; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 12px; padding: 0.7rem 0.85rem;">
+            <span style="display:block; font-size: 0.68rem; font-weight: 700; color: #1d4ed8; text-transform: uppercase; letter-spacing: .04em;">Pertanyaan Penemu</span>
+            <span id="claim-proof-question-text" style="display:block; font-size: 0.83rem; font-weight: 600; color: #0f172a; margin-top: .2rem; line-height: 1.4;"></span>
         </div>
 
-        <div class="input-field-group" style="margin-top: 0.85rem;">
+        <div class="input-field-group">
             <label class="input-label" for="claim-proof-answer" id="claim-proof-answer-label">Jawaban Verifikasi</label>
-            <div class="input-box-wrapper">
-                <textarea class="form-text-input" id="claim-proof-answer" rows="2" placeholder="Contoh: isi dompet ada KTM atas nama saya" style="padding-left: 0.9rem; resize: vertical;"></textarea>
-            </div>
-            <span class="field-error-msg" id="error-claim-proof-answer">Jawaban verifikasi minimal 10 karakter.</span>
+            <textarea class="form-text-input" id="claim-proof-answer" rows="2" placeholder="Contoh: ada stiker biru di dalam tutup" style="resize: vertical;"></textarea>
+            <span class="field-error-msg" id="error-claim-proof-answer">Minimal 10 karakter.</span>
         </div>
 
         <div class="input-field-group">
             <label class="input-label" for="claim-reason">Alasan Klaim <span class="input-label-required">*</span></label>
-            <div class="input-box-wrapper">
-                <textarea class="form-text-input" id="claim-reason" rows="3" placeholder="Ceritakan ciri khusus barang, kapan dan di mana terakhir Anda pegang." style="padding-left: 0.9rem; resize: vertical;"></textarea>
-            </div>
-            <span class="field-error-msg" id="error-claim-reason">Alasan klaim minimal 10 karakter.</span>
+            <textarea class="form-text-input" id="claim-reason" rows="3" placeholder="Jelaskan ciri khusus & terakhir kali barang terlihat." style="resize: vertical;"></textarea>
+            <span class="field-error-msg" id="error-claim-reason">Minimal 10 karakter.</span>
         </div>
 
         <div class="input-field-group">
             <label class="input-label" for="claim-photo">Foto Bukti <span style="color:#94a3b8; font-weight:500;">(opsional)</span></label>
-            <input type="file" id="claim-photo" accept="image/*" class="form-text-input" style="padding: 0.55rem 0.75rem;">
-            <span style="display:block; font-size: 0.7rem; color: #94a3b8; margin-top: 0.25rem;">Contoh: foto nota pembelian, kotak, atau foto barang dari sisi lain. Maks 2 MB.</span>
-            <span class="field-error-msg" id="error-claim-photo">Format foto harus JPG, PNG, atau WebP (maks 2 MB).</span>
+            <input type="file" id="claim-photo" accept="image/jpeg,image/png,image/webp" hidden onchange="updateClaimPhotoLabel(this)">
+            <div class="claim-file-picker" onclick="document.getElementById('claim-photo').click()" role="button" tabindex="0" onkeydown="if(event.key==='Enter'||event.key===' ')document.getElementById('claim-photo').click()">
+                <div class="claim-file-picker-icon">
+                    <i data-lucide="image-plus"></i>
+                </div>
+                <div class="claim-file-picker-meta">
+                    <span class="claim-file-picker-name" id="claim-photo-name">Pilih foto bukti</span>
+                    <span class="claim-file-picker-hint">JPG, PNG, WebP • Maks 2 MB</span>
+                </div>
+                <button type="button" class="claim-file-clear" id="btn-clear-claim-photo" aria-label="Hapus foto" onclick="event.stopPropagation(); clearClaimPhoto()">
+                    <i data-lucide="x" style="width:14px;height:14px;"></i>
+                </button>
+            </div>
+            <span class="field-error-msg" id="error-claim-photo">Format harus JPG, PNG, atau WebP (maks 2 MB).</span>
         </div>
 
-        <div class="modal-actions-row" style="margin-top: 1rem;">
+        <div class="modal-actions-row" style="margin-top: 0.25rem;">
             <button type="button" class="btn-modal-cancel" onclick="closeClaimModal()">Batal</button>
             <button type="button" class="btn-modal-submit" id="btn-submit-claim" onclick="submitClaimModal()">Kirim Klaim</button>
         </div>
@@ -1052,6 +1153,7 @@
 
         const photo = document.getElementById('claim-photo');
         if (photo) photo.value = '';
+        updateClaimPhotoLabel(photo);
 
         document.querySelectorAll('#modal-claim-report .field-error-msg').forEach(function (el) {
             el.classList.remove('show');
@@ -1070,6 +1172,27 @@
     function closeClaimModal() {
         const modal = document.getElementById('modal-claim-report');
         if (modal) modal.classList.remove('active');
+    }
+
+    function updateClaimPhotoLabel(input) {
+        const nameEl = document.getElementById('claim-photo-name');
+        const clearBtn = document.getElementById('btn-clear-claim-photo');
+        const errPhoto = document.getElementById('error-claim-photo');
+        if (errPhoto) errPhoto.classList.remove('show');
+        if (input && input.files && input.files[0]) {
+            const file = input.files[0];
+            if (nameEl) nameEl.textContent = file.name;
+            if (clearBtn) clearBtn.classList.add('show');
+        } else {
+            if (nameEl) nameEl.textContent = 'Pilih foto bukti';
+            if (clearBtn) clearBtn.classList.remove('show');
+        }
+    }
+
+    function clearClaimPhoto() {
+        const photo = document.getElementById('claim-photo');
+        if (photo) photo.value = '';
+        updateClaimPhotoLabel(photo);
     }
 
     async function submitClaimModal() {
@@ -1420,7 +1543,6 @@
             title: document.getElementById('edit-title').value.trim(),
             brand: document.getElementById('edit-brand').value.trim() || null,
             location: document.getElementById('edit-location').value.trim() || null,
-            campus_location: document.getElementById('edit-location').value.trim() || null,
             incident_date: document.getElementById('edit-date').value || null,
             description: document.getElementById('edit-features').value.trim() || null,
         };
@@ -1559,6 +1681,10 @@
 
     // Bookmark Toggle Handler
     function toggleDetailBookmark() {
+        if (FINDUMB_IS_GUEST) {
+            showToast('Masuk terlebih dahulu untuk menyimpan laporan.');
+            return;
+        }
         const topBtn = document.getElementById('btn-top-bookmark');
         const bottomBtn = document.getElementById('btn-bookmark-action');
 
@@ -1579,6 +1705,17 @@
         }
 
         setStoredBookmarks(bookmarks);
+        fetch(`{{ url('/api/bookmarks') }}/${reportKey}`, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': window.FindUMB_CSRF || '',
+                'Accept': 'application/json',
+            },
+        }).then(r => {
+            if (!r.ok) showToast('Gagal menyimpan perubahan bookmark.');
+        }).catch(() => {
+            showToast('Gagal menyimpan perubahan bookmark.');
+        });
     }
 
     function syncBookmarkButtonState() {

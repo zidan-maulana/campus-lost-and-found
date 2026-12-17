@@ -29,29 +29,32 @@ class BookmarkApiController extends Controller
     {
         $user = $request->user();
 
-        $exists = DB::table('saved_reports')
+        if (! $report->status->isPubliclyVisible() && ! $report->isOwnedBy($user) && ! $user->isAdmin()) {
+            abort(404);
+        }
+
+        $deleted = DB::table('saved_reports')
             ->where('user_id', $user->id)
             ->where('report_id', $report->id)
-            ->exists();
+            ->delete();
 
-        if ($exists) {
-            DB::table('saved_reports')
-                ->where('user_id', $user->id)
-                ->where('report_id', $report->id)
-                ->delete();
-
+        if ($deleted > 0) {
             return response()->json([
                 'message' => 'Laporan dihapus dari daftar tersimpan.',
                 'saved' => false,
             ]);
         }
 
-        DB::table('saved_reports')->insert([
-            'user_id' => $user->id,
-            'report_id' => $report->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        try {
+            DB::table('saved_reports')->insert([
+                'user_id' => $user->id,
+                'report_id' => $report->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (\Illuminate\Database\QueryException $e) {
+            // Race condition: sudah disimpan oleh request paralel.
+        }
 
         return response()->json([
             'message' => 'Laporan disimpan.',

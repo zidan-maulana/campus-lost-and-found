@@ -31,6 +31,7 @@ class AppServiceProvider extends ServiceProvider
 
             $view->with('navCounts', [
                 'messages' => \App\Models\Claim::query()
+                    ->whereIn('status', \App\Enums\ClaimStatus::activeValues())
                     ->where(function ($q) use ($user) {
                         $q->where('claimant_id', $user->id)
                             ->orWhereHas('report', fn ($r) => $r->where('user_id', $user->id));

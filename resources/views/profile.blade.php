@@ -1778,8 +1778,9 @@
     function handleAvatarFileSelect(input) {
         if (input.files && input.files[0]) {
             const file = input.files[0];
-            if (file.size > 5 * 1024 * 1024) {
-                showToast('Ukuran foto maksimal 5 MB.');
+            if (file.size > 2 * 1024 * 1024) {
+                showToast('Ukuran foto maksimal 2 MB.');
+                input.value = '';
                 return;
             }
             const reader = new FileReader();

@@ -81,7 +81,7 @@ class PagesSmokeTest extends TestCase
         $response->assertDontSee('Menampilkan 5 Percakapan');
 
         // Pesan empty state harus tampil
-        $response->assertSee('Belum ada percakapan. Percakapan muncul setelah ada klaim atas laporan Anda atau klaim yang Anda ajukan.');
+        $response->assertSee('Belum ada percakapan. Obrolan akan muncul saat ada klaim barang.');
 
         // Badge counter tidak boleh menampilkan angka dummy 5 di HTML awal saat data kosong
         $response->assertDontSee('id="messages-dropdown-badge">5<', false);

@@ -187,7 +187,7 @@ class Report extends Model
     public function imageUrl(): string
     {
         return \App\Support\FindumbStorage::publicUrl($this->image_path)
-            ?? asset('images/samples/bag.png');
+            ?? asset('images/samples/real/tas-laptop.jpg');
     }
 
     /**

@@ -19,13 +19,18 @@ class OtpCodeMail extends Mailable
     public function __construct(
         public User $user,
         public string $code,
+        public string $purpose = 'verify',
     ) {
     }
 
     public function envelope(): Envelope
     {
+        $subject = $this->purpose === 'reset'
+            ? 'Kode Reset Kata Sandi UMBFind: '.$this->code
+            : 'Kode Verifikasi UMBFind: '.$this->code;
+
         return new Envelope(
-            subject: 'Kode Verifikasi UMBFind: '.$this->code,
+            subject: $subject,
         );
     }
 
@@ -36,6 +41,7 @@ class OtpCodeMail extends Mailable
             with: [
                 'name' => $this->user->name,
                 'code' => $this->code,
+                'purpose' => $this->purpose,
             ],
         );
     }

@@ -939,10 +939,16 @@
 
     function handleSignOut() {
         if (confirm('Apakah Anda ingin keluar dari sesi akun UMBFind?')) {
-            showToast('Anda telah keluar.');
-            setTimeout(() => {
-                window.location.href = "{{ route('home') }}";
-            }, 1000);
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = "{{ route('logout') }}";
+            const token = document.createElement('input');
+            token.type = 'hidden';
+            token.name = '_token';
+            token.value = window.FindUMB_CSRF || '{{ csrf_token() }}';
+            form.appendChild(token);
+            document.body.appendChild(form);
+            form.submit();
         }
     }
 

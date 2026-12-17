@@ -63,6 +63,11 @@ class AuthController extends Controller
 
         $user->forceFill(['last_seen_at' => now()])->save();
 
+        $redirect = (string) $request->query('redirect', $request->input('redirect', ''));
+        if ($redirect !== '' && str_starts_with($redirect, '/') && ! str_starts_with($redirect, '//')) {
+            return redirect($redirect);
+        }
+
         return redirect()->intended($this->homeFor($user));
     }
 
@@ -93,8 +98,17 @@ class AuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
-        // Kirim kode OTP 6 digit ke email kampus (BR-02) — dipakai layar verifikasi front-end.
-        Mail::to($user->email)->send(new OtpCodeMail($user, $user->issueEmailOtp()));
+        // Kirim kode OTP 6 digit ke email kampus (BR-02) — tahan gagal kirim SMTP agar user tetap bisa resend.
+        try {
+            Mail::to($user->email)->send(new OtpCodeMail($user, $user->issueEmailOtp()));
+        } catch (\Throwable $e) {
+            \Illuminate\Support\Facades\Log::error('Gagal kirim email OTP registrasi: '.$e->getMessage(), [
+                'user_id' => $user->id,
+            ]);
+
+            return redirect()->route('verification.notice')
+                ->with('status', 'Akun berhasil dibuat, namun email OTP belum terkirim. Tekan Kirim Ulang beberapa saat lagi.');
+        }
 
         return redirect()->route('verification.notice')
             ->with('status', 'Akun berhasil dibuat. Masukkan kode OTP yang dikirim ke email kampus Anda.');

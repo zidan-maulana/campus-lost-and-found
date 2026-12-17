@@ -42,11 +42,15 @@ class ReportApiController extends Controller
                     $query->whereYear('incident_date', (int) $year)->whereMonth('incident_date', (int) $mon);
                 }
             })
-            ->when($request->query('status'), fn ($q, $status) => $q->where('status', $status))
+            ->when($request->query('status'), function ($q, $status) {
+                if (in_array($status, array_column(\App\Enums\ReportStatus::cases(), 'value'), true)) {
+                    $q->where('status', $status);
+                }
+            })
             ->with(['user', 'category'])
             ->withCount('claims')
             ->latest()
-            ->paginate(min(50, (int) $request->query('per_page', config('findumb.report.per_page', 12))))
+            ->paginate(max(1, min(50, (int) $request->query('per_page', config('findumb.report.per_page', 12)))))
             ->withQueryString();
 
         $viewer = $request->user();
@@ -73,9 +77,13 @@ class ReportApiController extends Controller
 
         $report->load(['user', 'category', 'claims.claimant']);
 
+        $visibleClaims = $report->claims->filter(
+            fn ($claim) => $viewer && ($report->isOwnedBy($viewer) || $claim->isParticipant($viewer) || $viewer->isAdmin())
+        )->values();
+
         return response()->json([
             'data' => array_merge($report->toUiArray($viewer), [
-                'claims' => $report->claims->map(fn ($claim) => $claim->toUiArray($viewer)),
+                'claims' => $visibleClaims->map(fn ($claim) => $claim->toUiArray($viewer)),
                 'can_claim' => $viewer
                     && $report->canReceiveClaim()
                     && ! $report->isOwnedBy($viewer)

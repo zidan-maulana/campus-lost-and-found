@@ -77,6 +77,7 @@ class ProfileApiController extends Controller
                 'name' => $user->name,
                 'nim' => $user->nim,
                 'phone' => $user->phone,
+                'avatar_url' => $user->avatar_path ? \App\Support\FindumbStorage::publicUrl($user->avatar_path) : null,
                 'faculty' => ($user->preferences ?? [])['faculty'] ?? null,
                 'prodi' => ($user->preferences ?? [])['prodi'] ?? null,
                 'meta' => $user->reporterMeta(),

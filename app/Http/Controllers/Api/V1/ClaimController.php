@@ -49,11 +49,18 @@ class ClaimController extends Controller
             ? $request->file('proof_attachment')->store('claims', FindumbStorage::disk())
             : null;
 
-        $claim = $this->claims->submit($request->user(), $report, [
-            'proof_answer' => $validated['proof_answer'],
-            'claim_reason' => $validated['claim_reason'],
-            'proof_attachment' => $attachmentPath,
-        ]);
+        try {
+            $claim = $this->claims->submit($request->user(), $report, [
+                'proof_answer' => $validated['proof_answer'],
+                'claim_reason' => $validated['claim_reason'],
+                'proof_attachment' => $attachmentPath,
+            ]);
+        } catch (\Throwable $e) {
+            if ($attachmentPath) {
+                FindumbStorage::delete($attachmentPath);
+            }
+            throw $e;
+        }
 
         return $this->created(
             ApiPresenter::claim($claim, $request->user()),
@@ -108,13 +115,17 @@ class ClaimController extends Controller
 
         $user = $request->user();
 
+        $wasInHandover = $claim->status === \App\Enums\ClaimStatus::InHandover;
+
         $cancelled = $claim->isFinder($user)
             ? $this->claims->cancelByFinder($claim, $user, $validated['cancellation_reason'])
             : $this->claims->cancelByClaimant($claim, $user, $validated['cancellation_reason']);
 
         return $this->ok(
             ApiPresenter::claim($cancelled, $user),
-            'Serah terima dibatalkan. Laporan kembali dibuka.',
+            $wasInHandover
+                ? 'Serah terima dibatalkan. Laporan kembali dibuka.'
+                : 'Klaim dibatalkan.',
         );
     }
 

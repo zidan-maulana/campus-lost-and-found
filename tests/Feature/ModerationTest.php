@@ -341,7 +341,8 @@ class ModerationTest extends TestCase
         $admin = $this->admin();
         $otp = $admin->issueEmailOtp();
 
-        $response = $this->postJson('/admin/forgot-password/reset', [
+        $response = $this->withSession(['admin_password_reset_email' => $admin->email])
+            ->postJson('/admin/forgot-password/reset', [
             'email' => $admin->email,
             'otp' => $otp,
             'password' => 'sandibaru12345',
@@ -367,7 +368,8 @@ class ModerationTest extends TestCase
         $admin = $this->admin();
         $admin->issueEmailOtp();
 
-        $response = $this->postJson('/admin/forgot-password/reset', [
+        $response = $this->withSession(['admin_password_reset_email' => $admin->email])
+            ->postJson('/admin/forgot-password/reset', [
             'email' => $admin->email,
             'otp' => '000000',
             'password' => 'sandibaru12345',

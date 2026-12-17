@@ -2391,13 +2391,17 @@
     // Simpan/hapus bookmark ke server (Supabase), bukan cuma di browser.
     function syncBookmarkToServer(id) {
         if (!IS_AUTHENTICATED) return;
-        fetch(`{{ url('/api/bookmarks') }}/${id}/toggle`, {
+        fetch(`{{ url('/api/bookmarks') }}/${id}`, {
             method: 'POST',
             headers: {
                 'X-CSRF-TOKEN': window.FindUMB_CSRF || document.querySelector('meta[name="csrf-token"]')?.content || '',
                 'Accept': 'application/json',
             },
-        }).catch(() => {});
+        }).then(r => {
+            if (!r.ok) showToast('Gagal menyimpan perubahan bookmark.');
+        }).catch(() => {
+            showToast('Gagal menyimpan perubahan bookmark.');
+        });
     }
 
 
@@ -2589,7 +2593,6 @@
             title: document.getElementById('edit-title').value.trim(),
             brand: document.getElementById('edit-brand').value.trim() || null,
             location: document.getElementById('edit-location').value.trim() || null,
-            campus_location: document.getElementById('edit-location').value.trim() || null,
             incident_date: document.getElementById('edit-date').value || null,
             description: document.getElementById('edit-features').value.trim() || null,
         };

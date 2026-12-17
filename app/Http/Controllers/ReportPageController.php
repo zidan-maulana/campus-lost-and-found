@@ -24,9 +24,9 @@ class ReportPageController extends Controller
         // dan pemilik laporan hilang dinotifikasi setelah laporan temuan dibuat.
         $reference = null;
 
-        if ($ref = $request->query('ref')) {
+        if (($ref = $request->query('ref')) && ctype_digit((string) $ref)) {
             $reference = Report::query()
-                ->whereKey($ref)
+                ->whereKey((int) $ref)
                 ->where('type', \App\Enums\ReportType::Lost)
                 ->first();
         }
@@ -61,6 +61,17 @@ class ReportPageController extends Controller
 
         $report->load(['user', 'category', 'claims.claimant', 'claims.confirmations']);
 
+        $myClaim = $viewer
+            ? $report->claims->firstWhere('claimant_id', $viewer->id)
+            : null;
+        $blockedByBr11 = $viewer && $report->claims->contains(function ($c) use ($viewer) {
+            return (int) $c->claimant_id === (int) $viewer->id
+                && (
+                    $c->status === \App\Enums\ClaimStatus::Rejected
+                    || ($c->status === \App\Enums\ClaimStatus::Cancelled && (int) $c->cancelled_by === (int) $viewer->id)
+                );
+        });
+
         return view('report-detail', [
             'viewer' => $viewer,
             'id' => (string) $report->id,
@@ -74,10 +85,9 @@ class ReportPageController extends Controller
             'canClaim' => $viewer
                 && $report->canReceiveClaim()
                 && ! $report->isOwnedBy($viewer)
-                && ! $viewer->hasActiveClaim(),
-            'myClaim' => $viewer
-                ? $report->claims->firstWhere('claimant_id', $viewer->id)
-                : null,
+                && ! $viewer->hasActiveClaim()
+                && ! $blockedByBr11,
+            'myClaim' => $myClaim && ($myClaim->isActive() || $blockedByBr11) ? $myClaim : null,
         ]);
     }
 }

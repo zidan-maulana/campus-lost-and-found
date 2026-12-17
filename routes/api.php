@@ -29,7 +29,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
     Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('auth.register');
 
     Route::get('/reports', [ReportController::class, 'index'])->name('reports.index');
-    Route::get('/reports/{report}', [ReportController::class, 'show'])->name('reports.show');
+    Route::get('/reports/{report}', [ReportController::class, 'show'])->whereNumber('report')->name('reports.show');
 
     // ------------------------------------------------------- civitas terverifikasi
     Route::middleware(['auth', 'verified', 'active'])->group(function () {
@@ -39,23 +39,23 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
         // Laporan
         Route::post('/reports', [ReportController::class, 'store'])->name('reports.store');
-        Route::post('/reports/{report}/cancel', [ReportController::class, 'cancel'])->name('reports.cancel');
+        Route::post('/reports/{report}/cancel', [ReportController::class, 'cancel'])->whereNumber('report')->name('reports.cancel');
 
         // Klaim & serah terima
-        Route::post('/reports/{report}/claims', [ClaimController::class, 'store'])->name('claims.store');
-        Route::post('/claims/{claim}/accept', [ClaimController::class, 'accept'])->name('claims.accept');
-        Route::post('/claims/{claim}/reject', [ClaimController::class, 'reject'])->name('claims.reject');
-        Route::post('/claims/{claim}/handover/cancel', [ClaimController::class, 'handoverCancel'])->name('claims.handover.cancel');
-        Route::post('/claims/{claim}/handover/confirm', [ClaimController::class, 'handoverConfirm'])->name('claims.handover.confirm');
+        Route::post('/reports/{report}/claims', [ClaimController::class, 'store'])->whereNumber('report')->name('claims.store');
+        Route::post('/claims/{claim}/accept', [ClaimController::class, 'accept'])->whereNumber('claim')->name('claims.accept');
+        Route::post('/claims/{claim}/reject', [ClaimController::class, 'reject'])->whereNumber('claim')->name('claims.reject');
+        Route::post('/claims/{claim}/handover/cancel', [ClaimController::class, 'handoverCancel'])->whereNumber('claim')->name('claims.handover.cancel');
+        Route::post('/claims/{claim}/handover/confirm', [ClaimController::class, 'handoverConfirm'])->whereNumber('claim')->name('claims.handover.confirm');
 
         // Chat privat
         Route::get('/chats', [ChatController::class, 'index'])->name('chats.index');
-        Route::get('/claims/{claim}/messages', [ChatController::class, 'messages'])->name('chats.messages');
-        Route::post('/claims/{claim}/messages', [ChatController::class, 'send'])->name('chats.send');
+        Route::get('/claims/{claim}/messages', [ChatController::class, 'messages'])->whereNumber('claim')->name('chats.messages');
+        Route::post('/claims/{claim}/messages', [ChatController::class, 'send'])->whereNumber('claim')->name('chats.send');
 
         // Notifikasi
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
-        Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+        Route::patch('/notifications/{notification}/read', [NotificationController::class, 'markRead'])->whereNumber('notification')->name('notifications.read');
         Route::post('/notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
 
         // Aktivitas & profil civitas
@@ -67,7 +67,7 @@ Route::prefix('v1')->name('api.v1.')->group(function () {
 
     // ------------------------------------------------------------- administrator
     // Kontrak §9: dilindungi `auth` + role admin (tanpa syarat email terverifikasi).
-    Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(function () {
+    Route::middleware(['auth', 'admin', 'active'])->prefix('admin')->name('admin.')->group(function () {
         Route::get('/overview', [AdminController::class, 'overview'])->name('overview');
 
         Route::patch('/reports/{report}/status', [AdminController::class, 'updateReportStatus'])->name('reports.status');

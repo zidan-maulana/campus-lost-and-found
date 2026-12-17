@@ -48,8 +48,9 @@
             }
 
             if (!res.ok) {
-                const message = (payload && (payload.message || (payload.errors && Object.values(payload.errors)[0][0])))
-                    || 'Terjadi kesalahan. Coba lagi.';
+                const errorValues = payload && payload.errors ? Object.values(payload.errors) : [];
+                const firstErr = errorValues.length && Array.isArray(errorValues[0]) ? errorValues[0][0] : null;
+                const message = (payload && payload.message) || firstErr || 'Terjadi kesalahan. Coba lagi.';
                 const err = new Error(message);
                 err.status = res.status;
                 err.payload = payload;
@@ -505,8 +506,8 @@
         listening: false,
     };
 
-    const CHAT_EMPTY_HTML = '<div class="chat-thread-empty" style="text-align:center;padding:28px 16px;color:#64748b;font-size:13.5px;line-height:1.6;">'
-        + 'Belum ada pesan. Mulai percakapan dengan menyapa pihak terkait.</div>';
+    const CHAT_EMPTY_HTML = '<div class="chat-thread-empty" style="text-align:center;padding:24px 16px;color:#64748b;font-size:13.5px;line-height:1.5;">'
+        + 'Belum ada pesan. Mulai obrolan di bawah.</div>';
 
     function threadBody() {
         return document.getElementById('chat-messages-body');
@@ -719,12 +720,14 @@
             const sub = document.getElementById('claim-decision-subtitle');
             const tag = document.getElementById('claim-decision-tag');
 
-            if (title) title.textContent = iAmFinder ? 'Klaim Menunggu Keputusan Anda' : 'Menunggu Persetujuan Penemu';
+            if (title) title.textContent = iAmFinder ? 'Klaim Menunggu Keputusan' : 'Menunggu Persetujuan';
             if (sub) sub.textContent = iAmFinder
-                ? 'Setujui bila ciri barang sudah cocok, lalu atur serah terima.'
-                : 'Penemu barang sedang memeriksa klaim Anda. Chat tetap bisa dipakai.';
+                ? 'Cek bukti, lalu setujui atau tolak.'
+                : 'Penemu sedang meninjau klaimmu.';
             if (tag) tag.textContent = iAmFinder ? 'Perlu Tindakan' : 'Menunggu';
             if (actions) actions.style.display = iAmFinder ? 'flex' : 'none';
+            const cancelSelfWrap = document.getElementById('claim-cancel-self-wrap');
+            if (cancelSelfWrap) cancelSelfWrap.style.display = !iAmFinder ? 'block' : 'none';
 
             // DEC-027 — penemu melihat jawaban verifikasi & foto bukti pengklaim.
             const proofBox = document.getElementById('claim-proof-detail');
@@ -750,6 +753,8 @@
             }
         } else if (actions) {
             actions.style.display = 'none';
+            const cancelSelfWrap = document.getElementById('claim-cancel-self-wrap');
+            if (cancelSelfWrap) cancelSelfWrap.style.display = 'none';
         }
 
         if (!handoverCard) return;
@@ -763,18 +768,18 @@
             if (submitBtn) {
                 if (claim.i_confirmed) {
                     submitBtn.disabled = true;
-                    submitBtn.innerHTML = '<span>Menunggu Konfirmasi Pihak Lain</span>';
+                    submitBtn.innerHTML = '<span>Menunggu Pihak Lain</span>';
                 } else {
                     submitBtn.disabled = false;
-                    submitBtn.innerHTML = '<span>Konfirmasi Barang Diterima</span>';
+                    submitBtn.innerHTML = '<span>Konfirmasi Serah Terima</span>';
                 }
             }
 
             const sub = document.querySelector('#handover-pending-section .handover-step-subtitle');
             if (sub) {
                 sub.textContent = claim.i_confirmed
-                    ? 'Konfirmasi Anda tersimpan — menunggu pihak lain'
-                    : (Number(claim.confirmations_count) > 0 ? '1 dari 2 pihak sudah konfirmasi' : 'Ketuk untuk buka verifikasi');
+                    ? 'Menunggu konfirmasi pihak lain.'
+                    : (Number(claim.confirmations_count) > 0 ? '1 dari 2 pihak sudah konfirmasi.' : 'Ketuk untuk verifikasi');
             }
         } else if (status === 'completed') {
             handoverCard.style.display = 'flex';

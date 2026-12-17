@@ -59,13 +59,23 @@ class ClaimApiController extends Controller
             ]);
         }
 
-        $claim = $this->claims->submit($request->user(), $report, [
-            'proof_answer' => $validated['proof_answer'] ?? null,
-            'claim_reason' => $validated['claim_reason'] ?? null,
-            'proof_attachment' => $request->hasFile('proof_attachment')
-                ? $request->file('proof_attachment')->store('claims', FindumbStorage::disk())
-                : null,
-        ]);
+        $attachmentPath = null;
+        if ($request->hasFile('proof_attachment')) {
+            $attachmentPath = $request->file('proof_attachment')->store('claims', FindumbStorage::disk());
+        }
+
+        try {
+            $claim = $this->claims->submit($request->user(), $report, [
+                'proof_answer' => $validated['proof_answer'] ?? null,
+                'claim_reason' => $validated['claim_reason'] ?? null,
+                'proof_attachment' => $attachmentPath,
+            ]);
+        } catch (\Throwable $e) {
+            if ($attachmentPath) {
+                FindumbStorage::delete($attachmentPath);
+            }
+            throw $e;
+        }
 
         return response()->json([
             'message' => 'Klaim berhasil diajukan. Menunggu respons penemu.',

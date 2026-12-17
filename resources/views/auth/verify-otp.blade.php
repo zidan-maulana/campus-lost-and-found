@@ -300,11 +300,14 @@
     <div class="otp-card">
         <!-- Header: Back Button & Centered Title -->
         <div class="otp-header">
-            <a href="{{ route('register') }}" class="otp-back-btn" title="Kembali ke Pendaftaran" aria-label="Kembali ke Pendaftaran">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                    <polyline points="15 18 9 12 15 6"></polyline>
-                </svg>
-            </a>
+            <form method="POST" action="{{ route('logout') }}" style="display:inline;">
+                @csrf
+                <button type="submit" class="otp-back-btn" title="Keluar &amp; Ganti Akun" aria-label="Keluar &amp; Ganti Akun">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="15 18 9 12 15 6"></polyline>
+                    </svg>
+                </button>
+            </form>
             <h1 class="otp-title">Verifikasi Kode OTP</h1>
         </div>
         <p class="otp-subtitle">
@@ -325,9 +328,9 @@
             </div>
         @endif
 
-        @if (session('success'))
+        @if (session('success') || session('status'))
             <div class="otp-alert-success" role="status">
-                {{ session('success') }}
+                {{ session('success') ?? session('status') }}
             </div>
         @endif
 

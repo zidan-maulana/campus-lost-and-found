@@ -23,6 +23,7 @@ class StoreReportRequest extends FormRequest
             'title' => ['required', 'string', 'min:3', 'max:150'],
             'category_id' => ['nullable', 'integer', 'exists:item_categories,id'],
             'description' => ['nullable', 'string', 'max:2000'],
+            'proof_question' => ['nullable', 'string', 'max:255'],
             'campus_location' => ['nullable', 'string', 'max:120'],
             'location' => ['nullable', 'string', 'max:180'],
             'brand' => ['nullable', 'string', 'max:120'],

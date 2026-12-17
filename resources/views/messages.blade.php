@@ -248,58 +248,54 @@
         min-width: 0;
         display: flex;
         flex-direction: column;
-        gap: 0.35rem;
+        gap: 0.16rem;
     }
 
     .conversation-top-row {
         display: flex;
-        align-items: center;
+        align-items: baseline;
         justify-content: space-between;
         gap: 0.5rem;
+        min-width: 0;
     }
 
     .conversation-title-group {
         display: flex;
         align-items: center;
-        gap: 0.45rem;
+        gap: 0.4rem;
         min-width: 0;
         flex: 1;
-        overflow: hidden;
     }
 
     .conversation-user-name {
         font-family: var(--font-main);
-        font-size: 0.885rem;
+        font-size: 0.9rem;
         font-weight: 700;
         color: #0f172a;
         white-space: nowrap;
-        flex-shrink: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        min-width: 0;
+        flex: 1;
     }
 
-    .conversation-item-tag {
+    .conversation-item-subtitle {
         font-family: var(--font-main);
-        display: inline-block;
-        vertical-align: middle;
-        background: #f1f5f9;
-        color: #475569;
-        font-size: 0.72rem;
+        font-size: 0.74rem;
         font-weight: 500;
-        padding: 0.12rem 0.5rem;
-        border-radius: var(--radius-pill);
+        color: var(--primary-dark, #0f5791);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
-        max-width: 120px;
-        min-width: 0;
-        flex: 0 1 auto;
-        line-height: 1.35;
+        line-height: 1.3;
     }
 
     .conversation-time {
         font-family: var(--font-main);
-        font-size: 0.725rem;
+        font-size: 0.71rem;
         color: #94a3b8;
         font-weight: 500;
+        white-space: nowrap;
         flex-shrink: 0;
     }
 
@@ -646,14 +642,17 @@
     .handover-title-wrapper {
         display: flex;
         align-items: center;
-        gap: 0.6rem;
+        gap: 0.65rem;
         min-width: 0;
+        flex: 1;
     }
 
     .handover-title-text-group {
         display: flex;
         flex-direction: column;
+        gap: 0.1rem;
         min-width: 0;
+        flex: 1;
     }
 
     .handover-icon-badge {
@@ -683,14 +682,13 @@
 
     .handover-confirm-title {
         font-family: var(--font-heading);
-        font-size: 0.825rem;
+        font-size: 0.84rem;
         font-weight: 700;
         color: #14532d;
         margin: 0;
-        line-height: 1.25;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
+        line-height: 1.3;
+        white-space: normal;
+        word-break: break-word;
         transition: color 0.15s ease;
     }
 
@@ -700,11 +698,13 @@
 
     .handover-step-subtitle {
         font-family: var(--font-main);
-        font-size: 0.675rem;
-        color: #64748b;
+        font-size: 0.72rem;
+        color: #475569;
         display: block;
         margin-top: 0.05rem;
-        white-space: nowrap;
+        line-height: 1.35;
+        white-space: normal;
+        word-break: break-word;
     }
 
     .handover-header-right {
@@ -1264,13 +1264,8 @@
             overflow: visible !important;
         }
 
-        .conversation-item-tag {
-            max-width: none !important;
-            overflow: visible !important;
-            text-overflow: clip !important;
-            white-space: nowrap !important;
-            font-size: 0.775rem;
-            padding: 0.16rem 0.65rem;
+        .conversation-item-subtitle {
+            font-size: 0.79rem;
         }
 
         .conversation-snippet {
@@ -1382,10 +1377,10 @@
                     <div class="conversation-top-row">
                         <div class="conversation-title-group">
                             <span class="conversation-user-name">{{ $counterpart }}</span>
-                            <span class="conversation-item-tag">{{ $c['item_title'] ?? 'Laporan' }}</span>
                         </div>
                         <span class="conversation-time">{{ $c['time_display'] ?? '' }}</span>
                     </div>
+                    <div class="conversation-item-subtitle">{{ $c['item_title'] ?? 'Laporan' }}</div>
                     <div class="conversation-bottom-row">
                         <span class="conversation-snippet">{{ $c['snippet'] ?: $c['status_label'] }}</span>
                         @if ($c['unread'])
@@ -1396,8 +1391,8 @@
             </div>
         @empty
             <div class="messages-empty-state" style="display:flex;">
-                <p style="font-size:14px;color:#64748b;text-align:center;padding:24px 12px;margin:0;">
-                    Belum ada percakapan. Percakapan muncul setelah ada klaim atas laporan Anda atau klaim yang Anda ajukan.
+                <p style="font-size:13.5px;color:#64748b;text-align:center;padding:20px 12px;margin:0;">
+                    Belum ada percakapan. Obrolan akan muncul saat ada klaim barang.
                 </p>
             </div>
         @endforelse
@@ -1448,12 +1443,9 @@
                             <i data-lucide="clock"></i>
                         </div>
                         <div class="handover-title-text-group">
-                            <h4 class="handover-confirm-title" id="claim-decision-title">Klaim Menunggu Persetujuan</h4>
-                            <span class="handover-step-subtitle" id="claim-decision-subtitle">Penemu barang perlu memeriksa klaim ini.</span>
+                            <h4 class="handover-confirm-title" id="claim-decision-title">Menunggu Persetujuan</h4>
+                            <span class="handover-step-subtitle" id="claim-decision-subtitle">Klaim sedang diperiksa penemu.</span>
                         </div>
-                    </div>
-                    <div class="handover-header-right">
-                        <span class="handover-step-tag" id="claim-decision-tag">Menunggu</span>
                     </div>
                 </div>
 
@@ -1463,6 +1455,13 @@
                     </button>
                     <button type="button" class="btn-claim-reject" id="btn-reject-claim" onclick="rejectClaimFromChat()">
                         Tolak Klaim
+                    </button>
+                </div>
+
+                <!-- Aksi pembatalan oleh pengklaim (membuka kembali kuota klaim aktif BR-05) -->
+                <div id="claim-cancel-self-wrap" style="display: none; margin-top: 0.55rem;">
+                    <button type="button" class="btn-claim-reject" id="btn-cancel-claim-self" onclick="cancelActiveClaimFromChat('claimant')">
+                        Batalkan Klaim
                     </button>
                 </div>
 
@@ -1484,12 +1483,11 @@
                                 <i data-lucide="handshake"></i>
                             </div>
                             <div class="handover-title-text-group">
-                                <h4 class="handover-confirm-title">Konfirmasi Serah Terima Fisik</h4>
-                                <span class="handover-step-subtitle">Ketuk untuk buka verifikasi</span>
+                                <h4 class="handover-confirm-title">Konfirmasi Serah Terima</h4>
+                                <span class="handover-step-subtitle">Ketuk untuk verifikasi</span>
                             </div>
                         </div>
                         <div class="handover-header-right">
-                            <span class="handover-step-tag">Tahap Terakhir</span>
                             <div class="handover-chevron-btn" id="handover-chevron-icon" aria-hidden="true">
                                 <i data-lucide="chevron-down"></i>
                             </div>
@@ -1500,23 +1498,26 @@
                     <div class="handover-collapsible-body" id="handover-collapsible-body">
                         <div class="handover-collapsible-content">
                             <div class="handover-confirm-desc">
-                                Pastikan Anda telah bertemu langsung di area publik kampus dan memeriksa kondisi fisik barang sebelum menyelesaikan klaim.
+                                Bertemulah di area publik kampus dan cek kondisi barang sebelum menyelesaikan klaim.
                             </div>
 
                             <label class="handover-checkbox-wrap" id="handover-checkbox-wrap">
                                 <input type="checkbox" id="handover-check-agree" class="handover-checkbox" onchange="clearHandoverValidationError()">
                                 <span class="handover-checkbox-label">
-                                    Saya telah bertemu langsung dan <strong>memeriksa kecocokan fisik</strong> barang ini.
+                                    Saya sudah bertemu dan <strong>memeriksa barang</strong> secara langsung.
                                 </span>
                             </label>
 
                             <div class="handover-validation-error" id="handover-validation-error">
                                 <i data-lucide="alert-circle"></i>
-                                <span>Mohon centang konfirmasi pemeriksaan fisik sebelum melanjutkan.</span>
+                                <span>Centang konfirmasi pemeriksaan barang dulu.</span>
                             </div>
 
                             <button type="button" class="btn-action-handover" id="btn-submit-handover" onclick="handleHandoverButtonClick()">
-                                <span>Konfirmasi Barang Diterima</span>
+                                <span>Konfirmasi Serah Terima</span>
+                            </button>
+                            <button type="button" class="btn-claim-reject" id="btn-cancel-handover" onclick="cancelActiveClaimFromChat('handover')" style="margin-top: 0.15rem;">
+                                Batalkan Serah Terima
                             </button>
                         </div>
                     </div>
@@ -1530,11 +1531,10 @@
                                 <i data-lucide="check-circle-2"></i>
                             </div>
                             <div class="handover-title-text-group">
-                                <h4 class="handover-confirm-title text-success">Serah Terima Berhasil Diselesaikan!</h4>
-                                <span class="handover-step-subtitle">Laporan telah ditutup & diselesaikan</span>
+                                <h4 class="handover-confirm-title text-success">Serah Terima Selesai</h4>
+                                <span class="handover-step-subtitle">Laporan telah ditutup.</span>
                             </div>
                         </div>
-                        <span class="handover-step-tag success">Selesai</span>
                     </div>
                 </div>
             </div>
@@ -1542,8 +1542,8 @@
 
         <!-- Messages Chat Body — diisi dari Supabase oleh loadThread() -->
         <div class="chat-messages-body" id="chat-messages-body">
-            <div class="chat-thread-empty" id="chat-thread-empty" style="text-align:center;padding:28px 16px;color:#64748b;font-size:13.5px;line-height:1.6;">
-                Belum ada pesan. Mulai percakapan dengan menyapa pihak terkait.
+            <div class="chat-thread-empty" id="chat-thread-empty" style="text-align:center;padding:24px 16px;color:#64748b;font-size:13.5px;line-height:1.5;">
+                Belum ada pesan. Mulai obrolan di bawah.
             </div>
         </div>
 
@@ -2059,7 +2059,7 @@
         const handoverBtn = document.getElementById('btn-submit-handover');
         if (handoverBtn) {
             handoverBtn.disabled = false;
-            handoverBtn.innerHTML = '<span>Konfirmasi Barang Diterima</span>';
+            handoverBtn.innerHTML = '<span>Konfirmasi Serah Terima</span>';
         }
 
         if (status === 'completed') {
@@ -2115,7 +2115,7 @@
             card.classList.remove('expanded');
             if (header) header.setAttribute('aria-expanded', 'false');
             const sub = card.querySelector('#handover-pending-section .handover-step-subtitle');
-            if (sub) sub.textContent = 'Ketuk untuk buka verifikasi';
+            if (sub) sub.textContent = 'Ketuk untuk verifikasi';
         }
     }
 
@@ -2281,7 +2281,7 @@
             showToast(err.message || 'Konfirmasi gagal disimpan.');
             if (submitBtn) {
                 submitBtn.disabled = false;
-                submitBtn.innerHTML = '<span>Konfirmasi Barang Diterima</span>';
+                submitBtn.innerHTML = '<span>Konfirmasi Serah Terima</span>';
             }
         }
     }
@@ -2320,6 +2320,41 @@
             showToast(err.message || 'Gagal memproses klaim.');
         } finally {
             buttons.forEach((b) => { b.disabled = false; });
+        }
+    }
+
+    async function cancelActiveClaimFromChat(mode) {
+        const claimId = window.FindUMB && window.FindUMB.activeClaimId;
+        const claim = window.FindUMB && window.FindUMB.claim;
+        if (!claimId) {
+            showToast('Pilih percakapan terlebih dahulu.');
+            return;
+        }
+
+        const isFinder = !!(claim && claim.i_am_finder);
+        let reason = 'Dibatalkan oleh pengklaim melalui chat.';
+
+        if (mode === 'handover' && isFinder) {
+            const input = window.prompt('Masukkan alasan pembatalan serah terima (wajib):', '');
+            if (input === null) return;
+            reason = input.trim();
+            if (reason.length < 5) {
+                showToast('Alasan pembatalan wajib diisi minimal 5 karakter.');
+                return;
+            }
+        } else {
+            const msg = mode === 'handover'
+                ? 'Batalkan serah terima ini? Laporan akan kembali dibuka untuk klaim lain.'
+                : 'Batalkan klaim ini? Anda tidak dapat mengklaim ulang laporan yang sama.';
+            if (!window.confirm(msg)) return;
+        }
+
+        try {
+            await window.FindUMB.api.post('/api/claims/' + claimId + '/cancel', { reason });
+            showToast('Klaim berhasil dibatalkan.');
+            await window.FindUMB.loadThread(claimId);
+        } catch (err) {
+            showToast(err.message || 'Gagal membatalkan klaim.');
         }
     }
 

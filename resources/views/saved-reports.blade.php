@@ -977,11 +977,22 @@
 
     function handleUnsaveItem(id, title) {
         const idStr = String(id);
-        let bookmarks = getBookmarks();
-        bookmarks = bookmarks.filter(i => String(i) !== idStr && String(i) !== `saved_${idStr}`);
-        saveBookmarks(bookmarks);
-        renderSavedReports();
-        showToast(`✓ "${title}" dihapus dari barang disimpan.`);
+        fetch(`{{ url('/api/bookmarks') }}/${encodeURIComponent(idStr)}`, {
+            method: 'POST',
+            headers: {
+                'X-CSRF-TOKEN': window.FindUMB_CSRF || document.querySelector('meta[name="csrf-token"]')?.content || '',
+                'Accept': 'application/json',
+            },
+        }).then(r => {
+            if (!r.ok) throw new Error('failed');
+            let bookmarks = getBookmarks();
+            bookmarks = bookmarks.filter(i => String(i) !== idStr && String(i) !== `saved_${idStr}`);
+            saveBookmarks(bookmarks);
+            renderSavedReports();
+            showToast(`"${title}" dihapus dari daftar tersimpan.`);
+        }).catch(() => {
+            showToast('Gagal menghapus bookmark. Coba lagi.');
+        });
     }
 
     function handleModalUnsave() {
