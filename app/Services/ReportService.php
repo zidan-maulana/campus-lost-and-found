@@ -102,14 +102,22 @@ class ReportService
     }
 
     /**
-     * Tutup laporan hilang karena barangnya sudah ditemukan, lalu beri tahu
-     * pemiliknya bahwa ada laporan temuan yang bisa diklaim (DEC-027).
+     * Beri tahu pemilik laporan hilang bahwa ada laporan temuan yang mungkin
+     * barangnya (DEC-027).
+     *
+     * DEC-030 — laporan hilang TIDAK lagi ditutup di sini.
+     *
+     * Dulu laporan hilang langsung `resolved` begitu orang membuat laporan
+     * temuan dari tautan `?ref=ID`. Padahal saat itu belum ada yang membuktikan
+     * barangnya memang sama, apalagi diserahterimakan. Akibatnya laporan hilang
+     * lenyap dari katalog padahal barangnya belum kembali, dan pemiliknya
+     * kehilangan kesempatan menerima tawaran penemu lain.
+     *
+     * Sekarang laporan hilang baru ditutup ketika serah terima benar-benar
+     * dikonfirmasi KEDUA pihak — lihat HandoverService::complete().
      */
     private function closeReferenceReport(Report $reference, Report $found, User $author): void
     {
-        $reference->update(['status' => ReportStatus::Resolved]);
-        $reference->savedBy()->detach();
-
         if ($reference->user && (int) $reference->user->id !== (int) $author->id) {
             $this->notifications->send(
                 $reference->user,

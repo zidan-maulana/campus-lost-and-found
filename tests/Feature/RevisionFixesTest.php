@@ -172,16 +172,21 @@ class RevisionFixesTest extends TestCase
             'reference_report_id' => $lost->id,
         ])->assertCreated();
 
-        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
+        // DEC-030 — laporan temuan baru tidak lagi menutup laporan hilang.
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
         $found = Report::where('user_id', $finder->id)->firstOrFail();
 
-        // Hide found report -> lost report reopens
+        // Siapkan kondisi "laporan hilang sudah tertutup karena barangnya kembali":
+        // status diubah lewat query builder karena `status` tidak mass-assignable.
+        Report::whereKey($lost->id)->update(['status' => ReportStatus::Resolved->value]);
+
+        // Hide found report -> linked lost report dibuka kembali
         $this->actingAs($admin)->post(route('admin.report.hide', $found->id), ['reason' => 'Spam / laporan palsu'])->assertRedirect();
         $this->assertSame(ReportStatus::Hidden, $found->fresh()->status);
         $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
 
         // Cannot hide an already resolved report
-        $lost->update(['status' => ReportStatus::Resolved]);
+        Report::whereKey($lost->id)->update(['status' => ReportStatus::Resolved->value]);
         $this->actingAs($admin)->post(route('admin.report.hide', $lost->id), ['reason' => 'Tes terminal'])
             ->assertRedirect()
             ->assertSessionHasErrors('business');
