@@ -436,4 +436,38 @@ class RevisionFixesTest extends TestCase
             ->assertSee('activeBookmarks.includes', false)
             ->assertSee('Ajukan Klaim Barang Ini', false);
     }
+
+    public function test_admin_dashboard_button_and_sidebar_link_hidden_for_non_admin_users(): void
+    {
+        $user = User::factory()->create(['role' => UserRole::User, 'email_verified_at' => now()]);
+        $admin = User::factory()->create(['role' => UserRole::Admin, 'email_verified_at' => now()]);
+
+        // Guest does not see sidebar admin panel link
+        $this->get('/')
+            ->assertOk()
+            ->assertDontSee('>Panel Admin<', false)
+            ->assertDontSee('Dashboard Administrator', false)
+            ->assertDontSee(route('admin.dashboard'), false);
+
+        // Non-admin user does not see Dashboard Administrator or Panel Admin anywhere on /profile or /
+        $this->actingAs($user)->get('/')
+            ->assertOk()
+            ->assertDontSee('>Panel Admin<', false)
+            ->assertDontSee('Dashboard Administrator', false)
+            ->assertDontSee(route('admin.dashboard'), false);
+
+        $this->actingAs($user)->get('/profile')
+            ->assertOk()
+            ->assertDontSee('Dashboard Administrator', false)
+            ->assertDontSee('>Panel Admin<', false)
+            ->assertDontSee('Panel Petugas', false)
+            ->assertDontSee(route('admin.dashboard'), false);
+
+        // Admin still sees both Panel Admin in sidebar and Dashboard Administrator in /profile
+        $this->actingAs($admin)->get('/profile')
+            ->assertOk()
+            ->assertSee('Dashboard Administrator', false)
+            ->assertSee('>Panel Admin<', false)
+            ->assertSee(route('admin.dashboard'), false);
+    }
 }

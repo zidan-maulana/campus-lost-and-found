@@ -2223,6 +2223,7 @@
                             <span class="sidebar-item-label">Pusat Bantuan</span>
                         </div>
                     </button>
+                    @if (auth()->user()?->isAdmin())
                     <a href="{{ route('admin.dashboard') }}" class="sidebar-nav-item {{ request()->is('admin*') ? 'active' : '' }}" title="Dashboard Administrator UMBFind">
                         <div class="sidebar-item-left">
                             <div class="sidebar-item-icon">
@@ -2231,6 +2232,7 @@
                             <span class="sidebar-item-label">Panel Admin</span>
                         </div>
                     </a>
+                    @endif
                 </div>
             </div>
 

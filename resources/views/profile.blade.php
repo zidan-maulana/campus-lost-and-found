@@ -1218,6 +1218,7 @@
                 <i data-lucide="chevron-right" class="item-chevron"></i>
             </div>
 
+            @if ($viewer?->isAdmin())
             <!-- Akses Dashboard Administrator (Petugas & Pengelola) -->
             <a href="{{ route('admin.dashboard') }}" class="profile-menu-item" style="background: #f8fafc; border-left: 3px solid #1572b8;">
                 <div class="profile-item-left">
@@ -1226,6 +1227,7 @@
                 </div>
                 <i data-lucide="chevron-right" class="item-chevron"></i>
             </a>
+            @endif
 
             <!-- 10. TOMBOL KELUAR (SIGN OUT) -->
             <div class="btn-signout-wrap">
@@ -1423,6 +1425,7 @@
                     </div>
                 </a>
 
+                @if ($viewer?->isAdmin())
                 <!-- 5. Dashboard Administrator (Petugas & Pengelola) -->
                 <a href="{{ route('admin.dashboard') }}" class="desktop-activity-row" style="background: #f8fafc; border-left: 3px solid #1572b8;">
                     <div class="desktop-act-left">
@@ -1439,6 +1442,7 @@
                         <i data-lucide="chevron-right" class="desktop-act-chevron"></i>
                     </div>
                 </a>
+                @endif
             </div>
         </div>
 
