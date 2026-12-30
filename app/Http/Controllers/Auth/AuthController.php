@@ -9,6 +9,7 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Mail\OtpCodeMail;
 use App\Models\User;
+use App\Services\OtpMailer;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -16,6 +17,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\View\View;
+use Throwable;
 
 /**
  * Autentikasi (PR-01, FR-01, FR-02).
@@ -83,32 +85,48 @@ class AuthController extends Controller
         ]);
     }
 
-    public function register(RegisterRequest $request): RedirectResponse
+    public function register(RegisterRequest $request, OtpMailer $otpMailer): RedirectResponse
     {
-        $user = DB::transaction(fn () => User::create([
-            'name' => $request->string('name')->trim()->value(),
-            'nim' => $request->filled('nim') ? $request->string('nim')->trim()->value() : null,
-            'phone' => $request->filled('phone') ? $request->string('phone')->trim()->value() : null,
-            'email' => strtolower($request->string('email')->trim()->value()),
-            'password' => Hash::make($request->string('password')->value()),
-            'role' => UserRole::User,
-            'status' => UserStatus::Active,
-        ]));
+        /*
+         * Pembuatan akun dan pengiriman OTP dijadikan SATU transaksi.
+         *
+         * Kalau email gagal terkirim (di hosting AnymHost seluruh SMTP keluar
+         * ditegat, jadi OTP wajib lewat API HTTPS), transaksi dibatalkan supaya
+         * tidak lahir akun zombie: tidak bisa dipakai karena middleware
+         * `verified`, tidak bisa didaftarkan ulang karena email sudah unik.
+         */
+        try {
+            $user = DB::transaction(function () use ($request, $otpMailer) {
+                $user = User::create([
+                    'name' => $request->string('name')->trim()->value(),
+                    'nim' => $request->filled('nim') ? $request->string('nim')->trim()->value() : null,
+                    'phone' => $request->filled('phone') ? $request->string('phone')->trim()->value() : null,
+                    'email' => strtolower($request->string('email')->trim()->value()),
+                    'password' => Hash::make($request->string('password')->value()),
+                    'role' => UserRole::User,
+                    'status' => UserStatus::Active,
+                ]);
+
+                // OtpMailer memilih jalur SMTP atau API HTTPS sesuai config
+                // (mail.otp_transport). Melempar exception = transaksi batal.
+                $otpMailer->send($user, $user->issueEmailOtp());
+
+                return $user;
+            });
+        } catch (Throwable $e) {
+            report($e);
+
+            return back()
+                ->withInput($request->except(['_token', 'password', 'password_confirmation']))
+                ->withErrors([
+                    'email' => 'Akun belum bisa dibuat karena kode verifikasi gagal dikirim ke email kampus Anda. '
+                        .'Silakan periksa kembali alamat email, lalu coba lagi beberapa saat. '
+                        .'Hubungi administrator bila masalah ini berulang.',
+                ]);
+        }
 
         Auth::login($user);
         $request->session()->regenerate();
-
-        // Kirim kode OTP 6 digit ke email kampus (BR-02) — tahan gagal kirim SMTP agar user tetap bisa resend.
-        try {
-            Mail::to($user->email)->send(new OtpCodeMail($user, $user->issueEmailOtp()));
-        } catch (\Throwable $e) {
-            \Illuminate\Support\Facades\Log::error('Gagal kirim email OTP registrasi: '.$e->getMessage(), [
-                'user_id' => $user->id,
-            ]);
-
-            return redirect()->route('verification.notice')
-                ->with('status', 'Akun berhasil dibuat, namun email OTP belum terkirim. Tekan Kirim Ulang beberapa saat lagi.');
-        }
 
         return redirect()->route('verification.notice')
             ->with('status', 'Akun berhasil dibuat. Masukkan kode OTP yang dikirim ke email kampus Anda.');
