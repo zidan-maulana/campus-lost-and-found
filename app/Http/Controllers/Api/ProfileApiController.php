@@ -31,7 +31,7 @@ class ProfileApiController extends Controller
                 'stats' => [
                     'reports' => $user->reports()->count(),
                     'claims' => $user->claims()->count(),
-                    'resolved' => $user->reports()->where('status', 'resolved')->count(),
+                    'resolved' => $user->resolvedActivitiesCount(),
                     'active_claims' => $user->claims()->whereIn('status', ClaimStatus::activeValues())->count(),
                 ],
             ],

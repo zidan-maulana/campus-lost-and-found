@@ -180,6 +180,85 @@ class User extends Authenticatable implements MustVerifyEmail
         return $this->activeClaim() !== null;
     }
 
+    /**
+     * Jumlah laporan unik yang sudah terselesaikan dengan keterlibatan pengguna ini:
+     * laporan milik sendiri berstatus `resolved` ATAU klaim/tawaran temuan yang `completed`.
+     */
+    public function resolvedActivitiesCount(): int
+    {
+        return Report::query()
+            ->where(function ($query) {
+                $query->where(function ($owned) {
+                    $owned->where('user_id', $this->id)
+                        ->where('status', \App\Enums\ReportStatus::Resolved->value);
+                })->orWhereHas('claims', function ($claims) {
+                    $claims->where('claimant_id', $this->id)
+                        ->where('status', \App\Enums\ClaimStatus::Completed->value);
+                });
+            })
+            ->count();
+    }
+
+    /**
+     * Daftar riwayat terselesaikan yang sinkron dengan `resolvedActivitiesCount()`.
+     *
+     * @return \Illuminate\Support\Collection<int, array<string, mixed>>
+     */
+    public function resolvedHistory(): \Illuminate\Support\Collection
+    {
+        $completedClaims = $this->claims()
+            ->where('status', \App\Enums\ClaimStatus::Completed->value)
+            ->with('report')
+            ->latest('resolved_at')
+            ->get();
+
+        $claimReportIds = $completedClaims->pluck('report_id')->all();
+
+        $items = $completedClaims
+            ->filter(fn (Claim $c) => $c->report !== null)
+            ->map(function (Claim $c) {
+                $isLost = $c->report->isLost();
+                $at = $c->resolved_at ?? $c->updated_at ?? $c->created_at;
+
+                return [
+                    'report_id' => (string) $c->report_id,
+                    'title' => $c->report->title,
+                    'subtitle' => $isLost ? 'Anda menemukan barang ini' : 'Klaim barang temuan selesai',
+                    'badge' => $isLost ? 'Penemuan Selesai' : 'Klaim Selesai',
+                    'date_display' => \App\Support\Format::dateShort($at),
+                    'url' => route('messages', ['claim' => $c->id]),
+                    'icon' => $isLost ? 'handshake' : 'check-circle-2',
+                    'sort_at' => $at?->getTimestamp() ?? 0,
+                ];
+            });
+
+        $ownedResolved = $this->reports()
+            ->where('status', \App\Enums\ReportStatus::Resolved->value)
+            ->when(! empty($claimReportIds), fn ($q) => $q->whereNotIn('id', $claimReportIds))
+            ->with(['claims' => fn ($q) => $q->where('status', \App\Enums\ClaimStatus::Completed->value)->latest('resolved_at')])
+            ->latest('updated_at')
+            ->get()
+            ->map(function (Report $r) {
+                $completed = $r->claims->first();
+                $at = $completed?->resolved_at ?? $r->updated_at ?? $r->created_at;
+
+                return [
+                    'report_id' => (string) $r->id,
+                    'title' => $r->title,
+                    'subtitle' => $r->isLost() ? 'Laporan barang hilang Anda' : 'Laporan barang temuan Anda',
+                    'badge' => $r->statusLabel(),
+                    'date_display' => \App\Support\Format::dateShort($at),
+                    'url' => $completed ? route('messages', ['claim' => $completed->id]) : route('report.detail', $r->id),
+                    'icon' => 'check-circle-2',
+                    'sort_at' => $at?->getTimestamp() ?? 0,
+                ];
+            });
+
+        return $items->concat($ownedResolved)
+            ->sortByDesc('sort_at')
+            ->values();
+    }
+
     /** Inisial nama untuk avatar teks. */
     public function initials(): string
     {

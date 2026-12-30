@@ -48,6 +48,8 @@ class UserController extends Controller
                 'reports_resolved' => $reports->filter(fn (Report $r) => $r->status->value === 'resolved')->count(),
                 'claims_total' => $claims->count(),
                 'claims_active' => $claims->filter(fn (Claim $c) => in_array($c->status->value, ClaimStatus::activeValues(), true))->count(),
+                'claims_completed' => $claims->filter(fn (Claim $c) => $c->status === ClaimStatus::Completed)->count(),
+                'total_resolved' => $user->resolvedActivitiesCount(),
                 'bookmarks_total' => Report::query()
                     ->listed()
                     ->whereHas('savedBy', fn ($q) => $q->where('users.id', $user->id))

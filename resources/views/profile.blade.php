@@ -1063,10 +1063,10 @@
                     <span class="stat-val" id="stat-reports-count">{{ $stats['reports'] }}</span>
                     <span class="stat-lbl">Laporan</span>
                 </div>
-                <div class="stat-item">
+                <a href="#riwayat-terselesaikan-mobile" class="stat-item" style="text-decoration: none; color: inherit;">
                     <span class="stat-val" id="stat-recovered-count">{{ $stats['resolved'] }}</span>
                     <span class="stat-lbl">Terselesaikan</span>
-                </div>
+                </a>
                 <div class="stat-item" onclick="window.location.href='{{ route('saved.reports') }}'" style="cursor: pointer;">
                     <span class="stat-val" id="stat-saved-count">{{ $stats['saved'] }}</span>
                     <span class="stat-lbl">Disimpan</span>
@@ -1144,7 +1144,7 @@
                     <span class="profile-item-title">Barang Disimpan</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span class="profile-notif-pill" id="mobile-saved-pill" style="background: #fef3c7; color: #d97706;">3</span>
+                    <span class="profile-notif-pill" id="mobile-saved-pill" style="background: #fef3c7; color: #d97706;">{{ $stats['saved'] }}</span>
                     <i data-lucide="chevron-right" class="item-chevron"></i>
                 </div>
             </a>
@@ -1165,10 +1165,29 @@
                     <span class="profile-item-title">Notifikasi Aktivitas</span>
                 </div>
                 <div style="display: flex; align-items: center; gap: 0.5rem;">
-                    <span class="profile-notif-pill" id="profile-notif-pill" style="display: none; background: #fee2e2; color: #ef4444;">3 Baru</span>
+                    <span class="profile-notif-pill" id="profile-notif-pill" style="{{ $stats['unread_notifications'] > 0 ? 'display: inline-block;' : 'display: none;' }} background: #fee2e2; color: #ef4444;">{{ $stats['unread_notifications'] }} Baru</span>
                     <i data-lucide="chevron-right" class="item-chevron"></i>
                 </div>
             </a>
+
+            <!-- Bagian 3: Riwayat Terselesaikan -->
+            <div class="menu-group-header" id="riwayat-terselesaikan-mobile" style="margin-top: 1.25rem;">Riwayat Terselesaikan</div>
+            @forelse (($resolvedHistory ?? collect()) as $item)
+                <a href="{{ $item['url'] }}" class="profile-menu-item">
+                    <div class="profile-item-left" style="min-width: 0; flex: 1;">
+                        <i data-lucide="{{ $item['icon'] }}" class="profile-item-icon" style="color: #16a34a; flex-shrink: 0;"></i>
+                        <div style="display: flex; flex-direction: column; min-width: 0;">
+                            <span class="profile-item-title" style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ $item['title'] }}</span>
+                            <span style="font-size: 0.72rem; color: #64748b;">{{ $item['subtitle'] }} • {{ $item['date_display'] }}</span>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-right" class="item-chevron"></i>
+                </a>
+            @empty
+                <div class="profile-menu-item profile-item-static">
+                    <span style="font-size: 0.8rem; color: #64748b;">Belum ada aktivitas yang selesai.</span>
+                </div>
+            @endforelse
 
             <!-- Group 2: Pengaturan & Bantuan -->
             <div class="menu-group-header" style="margin-top: 1.25rem;">Pengaturan &amp; Bantuan</div>
@@ -1333,7 +1352,7 @@
                 </a>
 
                 <!-- Counter 2: Terselesaikan -->
-                <a href="{{ route('my.reports') }}" class="stat-counter-box" title="Lihat Laporan Selesai">
+                <a href="#riwayat-terselesaikan" class="stat-counter-box" title="Lihat Riwayat Terselesaikan">
                     <div class="stat-counter-icon" style="background: #e0f2fe; color: #0284c7;">
                         <i data-lucide="check-circle-2"></i>
                     </div>
@@ -1443,6 +1462,42 @@
                     </div>
                 </a>
                 @endif
+            </div>
+        </div>
+
+        <!-- CARD 4: Riwayat Terselesaikan -->
+        <div class="profile-desktop-card profile-activity-card" id="riwayat-terselesaikan">
+            <div class="card-section-header">
+                <div>
+                    <h2 class="card-section-title">Riwayat Terselesaikan</h2>
+                    <p class="card-section-sub">Laporan Anda yang telah selesai serta penemuan atau klaim barang yang berhasil diserahterimakan</p>
+                </div>
+            </div>
+
+            <div class="desktop-activity-list">
+                @forelse (($resolvedHistory ?? collect()) as $item)
+                    <a href="{{ $item['url'] }}" class="desktop-activity-row">
+                        <div class="desktop-act-left">
+                            <div class="desktop-act-icon-box" style="background: #dcfce7; color: #16a34a;">
+                                <i data-lucide="{{ $item['icon'] }}"></i>
+                            </div>
+                            <div class="desktop-act-info">
+                                <span class="desktop-act-title">{{ $item['title'] }}</span>
+                                <span class="desktop-act-desc">{{ $item['subtitle'] }} • {{ $item['date_display'] }}</span>
+                            </div>
+                        </div>
+                        <div class="desktop-act-right">
+                            <span class="desktop-act-pill" style="background: #dcfce7; color: #15803d; font-weight: 600;">{{ $item['badge'] }}</span>
+                            <i data-lucide="chevron-right" class="desktop-act-chevron"></i>
+                        </div>
+                    </a>
+                @empty
+                    <div class="desktop-activity-row" style="cursor: default;">
+                        <div class="desktop-act-info">
+                            <span class="desktop-act-desc">Belum ada aktivitas yang selesai.</span>
+                        </div>
+                    </div>
+                @endforelse
             </div>
         </div>
 

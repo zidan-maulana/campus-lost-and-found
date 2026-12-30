@@ -623,4 +623,96 @@ class RevisionFixesTest extends TestCase
             ->assertDontSee("openEditModal('{$inHandover->id}')", false)
             ->assertDontSee("openDeleteModal('{$inHandover->id}')", false);
     }
+
+    public function test_profile_handles_supabase_avatar_url_without_s3_flysystem_driver(): void
+    {
+        config([
+            'filesystems.disks.supabase.endpoint' => 'https://example-project.supabase.co/storage/v1/s3',
+            'filesystems.disks.supabase.url' => 'https://example-project.supabase.co/storage/v1/object/public/findumb-media',
+            'filesystems.disks.supabase.key' => 'fake-key',
+            'filesystems.disks.supabase.secret' => 'fake-secret',
+        ]);
+
+        $user = User::factory()->create([
+            'avatar_path' => 'avatars/test-avatar.jpg',
+            'email_verified_at' => now(),
+        ]);
+
+        $expectedUrl = 'https://example-project.supabase.co/storage/v1/object/public/findumb-media/avatars/test-avatar.jpg';
+
+        $this->assertSame($expectedUrl, \App\Support\FindumbStorage::publicUrl($user->avatar_path));
+
+        $this->actingAs($user)
+            ->get('/profile')
+            ->assertOk()
+            ->assertSee($expectedUrl, false);
+    }
+
+    public function test_profile_resolved_count_and_history_sync_across_owned_reports_and_completed_claims(): void
+    {
+        $user = User::factory()->create(['email_verified_at' => now()]);
+        $otherOwner = User::factory()->create(['email_verified_at' => now()]);
+
+        // 1. Own resolved lost report (counts).
+        $ownResolved = Report::factory()->lost()->ownedBy($user)->create([
+            'title' => 'Charger Laptop Saya',
+            'status' => ReportStatus::Resolved,
+        ]);
+
+        // 2. Own open found report (excluded).
+        Report::factory()->found()->ownedBy($user)->create([
+            'title' => 'Payung Biru Aktif',
+            'status' => ReportStatus::Open,
+        ]);
+
+        // 3. Completed found-offer / claim on another user's lost report (counts).
+        $otherLost = Report::factory()->lost()->ownedBy($otherOwner)->create([
+            'title' => 'iPhone 17 Kampus',
+            'status' => ReportStatus::Resolved,
+        ]);
+        $completedClaim = Claim::factory()->create([
+            'report_id' => $otherLost->id,
+            'claimant_id' => $user->id,
+            'status' => \App\Enums\ClaimStatus::Completed,
+            'resolved_at' => now(),
+        ]);
+
+        // 4. Expired claim on another report (excluded).
+        $expiredReport = Report::factory()->found()->ownedBy($otherOwner)->create([
+            'title' => 'Botol Minum Kedaluwarsa',
+            'status' => ReportStatus::Open,
+        ]);
+        Claim::factory()->create([
+            'report_id' => $expiredReport->id,
+            'claimant_id' => $user->id,
+            'status' => \App\Enums\ClaimStatus::Expired,
+        ]);
+
+        // Web /profile: synced stat = 2, history contains both resolved items, excludes open/expired, no hardcoded pills.
+        $this->actingAs($user)->get('/profile')
+            ->assertOk()
+            ->assertViewHas('stats', fn (array $stats) => $stats['resolved'] === 2 && $stats['saved'] === 0 && $stats['unread_notifications'] === 0)
+            ->assertSee('Riwayat Terselesaikan', false)
+            ->assertSee('Charger Laptop Saya', false)
+            ->assertSee('iPhone 17 Kampus', false)
+            ->assertSee('Anda menemukan barang ini', false)
+            ->assertSee(route('messages', ['claim' => $completedClaim->id]), false)
+            ->assertSee(route('report.detail', $ownResolved->id), false)
+            ->assertDontSee('Botol Minum Kedaluwarsa', false)
+            ->assertDontSee('Payung Biru Aktif', false)
+            ->assertDontSee('>3<', false)
+            ->assertDontSee('>3 Baru<', false);
+
+        // Web API /api/profile
+        $this->actingAs($user)->getJson('/api/profile')
+            ->assertOk()
+            ->assertJsonPath('data.stats.resolved', 2);
+
+        // API v1 /api/v1/user/activities
+        $this->actingAs($user)->getJson('/api/v1/user/activities')
+            ->assertOk()
+            ->assertJsonPath('data.summary.reports_resolved', 1)
+            ->assertJsonPath('data.summary.claims_completed', 1)
+            ->assertJsonPath('data.summary.total_resolved', 2);
+    }
 }

@@ -13,13 +13,18 @@ use Illuminate\Support\Str;
  */
 class FindumbStorage
 {
-    public static function disk(): string
+    public static function hasSupabaseCredentials(): bool
     {
         $url = (string) config('filesystems.disks.supabase.endpoint', '');
         $key = (string) config('filesystems.disks.supabase.key', '');
         $secret = (string) config('filesystems.disks.supabase.secret', '');
 
-        if ($url !== '' && ! str_contains($url, 'placeholder') && $key !== '' && $secret !== '') {
+        return $url !== '' && ! str_contains($url, 'placeholder') && $key !== '' && $secret !== '';
+    }
+
+    public static function disk(): string
+    {
+        if (self::hasSupabaseCredentials() && class_exists(\League\Flysystem\AwsS3V3\PortableVisibilityConverter::class)) {
             return 'supabase';
         }
 
@@ -46,7 +51,15 @@ class FindumbStorage
             return asset($path);
         }
 
-        return Storage::disk(self::disk())->url($path);
+        if (self::hasSupabaseCredentials()) {
+            $base = rtrim((string) config('filesystems.disks.supabase.url', ''), '/');
+
+            if ($base !== '') {
+                return $base.'/'.ltrim($path, '/');
+            }
+        }
+
+        return Storage::disk('public')->url($path);
     }
 
     public static function delete(?string $path): void
