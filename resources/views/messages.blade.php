@@ -1550,7 +1550,7 @@
         <!-- Chat Input Footer -->
         <div class="chat-sheet-footer">
             <input type="text" class="chat-input-field" id="chat-input-field" placeholder="Tulis pesan..." autocomplete="off" onkeydown="if(event.key==='Enter') sendChatMessage()">
-            <button type="button" class="chat-send-btn" onclick="sendChatMessage()" aria-label="Kirim Pesan">
+            <button type="button" class="chat-send-btn" id="btn-send-chat" onclick="sendChatMessage()" aria-label="Kirim Pesan">
                 <i data-lucide="send"></i>
             </button>
         </div>
@@ -2298,13 +2298,18 @@
 
     async function submitClaimDecision(action) {
         const claimId = window.FindUMB && window.FindUMB.activeClaimId;
+        const claim = window.FindUMB && window.FindUMB.claim;
+        const isLostReport = !!(claim && claim.report_type === 'lost');
         if (!claimId) {
             showToast('Pilih percakapan terlebih dahulu.');
             return;
         }
 
-        if (action === 'reject' && !window.confirm('Tolak klaim ini? Pengklaim tidak dapat mengajukan klaim lagi pada laporan ini.')) {
-            return;
+        if (action === 'reject') {
+            const msg = isLostReport
+                ? 'Tolak tawaran temuan ini? Pengguna ini tidak dapat menghubungi ulang laporan ini.'
+                : 'Tolak klaim ini? Pengklaim tidak dapat mengajukan klaim lagi pada laporan ini.';
+            if (!window.confirm(msg)) return;
         }
 
         const buttons = document.querySelectorAll('#claim-decision-actions button');
@@ -2313,8 +2318,8 @@
         try {
             await window.FindUMB.api.post('/api/claims/' + claimId + '/' + action);
             showToast(action === 'reject'
-                ? 'Klaim ditolak.'
-                : 'Klaim disetujui. Silakan atur serah terima di chat.');
+                ? (isLostReport ? 'Tawaran ditolak.' : 'Klaim ditolak.')
+                : (isLostReport ? 'Tawaran disetujui. Silakan atur serah terima di chat.' : 'Klaim disetujui. Silakan atur serah terima di chat.'));
             await window.FindUMB.loadThread(claimId);
         } catch (err) {
             showToast(err.message || 'Gagal memproses klaim.');
@@ -2332,7 +2337,10 @@
         }
 
         const isFinder = !!(claim && claim.i_am_finder);
-        let reason = 'Dibatalkan oleh pengklaim melalui chat.';
+        const isLostReport = !!(claim && claim.report_type === 'lost');
+        let reason = isLostReport
+            ? 'Dibatalkan oleh penemu melalui chat.'
+            : 'Dibatalkan oleh pengklaim melalui chat.';
 
         if (mode === 'handover' && isFinder) {
             const input = window.prompt('Masukkan alasan pembatalan serah terima (wajib):', '');
@@ -2344,17 +2352,19 @@
             }
         } else {
             const msg = mode === 'handover'
-                ? 'Batalkan serah terima ini? Laporan akan kembali dibuka untuk klaim lain.'
-                : 'Batalkan klaim ini? Anda tidak dapat mengklaim ulang laporan yang sama.';
+                ? 'Batalkan serah terima ini? Laporan akan kembali dibuka.'
+                : (isLostReport
+                    ? 'Batalkan tawaran temuan ini? Anda tidak dapat menghubungi ulang laporan yang sama.'
+                    : 'Batalkan klaim ini? Anda tidak dapat mengklaim ulang laporan yang sama.');
             if (!window.confirm(msg)) return;
         }
 
         try {
             await window.FindUMB.api.post('/api/claims/' + claimId + '/cancel', { reason });
-            showToast('Klaim berhasil dibatalkan.');
+            showToast(isLostReport ? 'Tawaran berhasil dibatalkan.' : 'Klaim berhasil dibatalkan.');
             await window.FindUMB.loadThread(claimId);
         } catch (err) {
-            showToast(err.message || 'Gagal membatalkan klaim.');
+            showToast(err.message || 'Gagal membatalkan.');
         }
     }
 

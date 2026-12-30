@@ -852,6 +852,7 @@
                 storage: r.storage || (r.type === 'found' ? 'Disimpan Penemu' : 'Disimpan Sendiri'),
                 desc: r.features || 'Tidak ada catatan tambahan.',
                 image: r.image,
+                status: r.status || 'open',
                 is_mine: !!r.is_mine,
             }));
     }
@@ -960,16 +961,27 @@
         const chatBtn = document.getElementById('btn-modal-chat');
         if (chatBtn) {
             const targetId = encodeURIComponent(item.id);
-            const span = chatBtn.querySelector('span');
-            if (item.is_mine) {
-                chatBtn.href = `{{ url('/report') }}/${targetId}`;
-                if (span) span.textContent = 'Lihat / Edit Laporan';
+            const meta = (window.FindUMB && typeof window.FindUMB.getReportActionMeta === 'function')
+                ? window.FindUMB.getReportActionMeta(item)
+                : { label: item.is_mine ? 'Edit Laporan' : (item.type === 'found' ? 'Ajukan Klaim Barang Ini' : 'Saya Menemukan Barang Ini'), icon: item.is_mine ? 'edit-3' : (item.type === 'found' ? 'shield-check' : 'message-circle'), disabled: item.status !== 'open' };
+            chatBtn.style.background = meta.disabled ? '#64748b' : '';
+            chatBtn.style.pointerEvents = meta.disabled ? 'none' : 'auto';
+            chatBtn.innerHTML = `<i data-lucide="${meta.icon}"></i><span>${escapeHtml(meta.label)}</span>`;
+            chatBtn.onclick = null;
+            if (meta.disabled) {
+                chatBtn.href = '#';
+            } else if (item.is_mine) {
+                chatBtn.href = `{{ url('/report') }}/${targetId}?edit=1`;
             } else if (item.type === 'found') {
                 chatBtn.href = `{{ url('/report') }}/${targetId}?claim=1`;
-                if (span) span.textContent = 'Ajukan Klaim Barang Ini';
             } else {
-                chatBtn.href = `{{ route('report.found') }}?ref=${targetId}`;
-                if (span) span.textContent = 'Saya Menemukan Barang Ini';
+                chatBtn.href = `{{ url('/report') }}/${targetId}`;
+                chatBtn.onclick = function (e) {
+                    if (window.FindUMB && typeof window.FindUMB.claimReport === 'function') {
+                        e.preventDefault();
+                        window.FindUMB.claimReport(item.id);
+                    }
+                };
             }
         }
 

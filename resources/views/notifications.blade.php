@@ -1415,13 +1415,20 @@
         const id = modal ? modal.getAttribute('data-active-id') : null;
         if (!id) return;
 
-        if (window.FindUMB && typeof window.FindUMB.claimReport === 'function') {
-            window.FindUMB.claimReport(id);
+        const cleanId = String(id).replace('featured-', '');
+        if (modal.getAttribute('data-is-mine') === '1') {
+            window.location.href = modal.getAttribute('data-report-status') === 'open'
+                ? `/report/${encodeURIComponent(cleanId)}?edit=1`
+                : `/report/${encodeURIComponent(cleanId)}`;
             return;
         }
 
-        // Fallback: buka halaman detail penuh (di sana tombolnya sudah benar).
-        window.location.href = '/report/' + String(id).replace('featured-', '');
+        if (window.FindUMB && typeof window.FindUMB.claimReport === 'function') {
+            window.FindUMB.claimReport(cleanId);
+            return;
+        }
+
+        window.location.href = `/report/${encodeURIComponent(cleanId)}`;
     }
 
     function openDesktopDetailModal(id) {
@@ -1520,38 +1527,26 @@
             descEl.textContent = report.features || 'Tidak ada catatan tambahan mengenai ciri khusus atau deskripsi fisik barang.';
         }
 
-        // Primary Action Button
+        // Primary Action Button & bookmark visibility (tanpa ID hardcoded dummy)
         const primaryBtn = document.getElementById('modal-detail-primary-btn');
-        const btnLabel = document.getElementById('modal-detail-btn-label');
-        const btnIcon = document.getElementById('modal-detail-btn-icon');
+        const topBookmarkBtn = document.getElementById('modal-detail-top-bookmark');
+        const footerBookmarkBtn = document.getElementById('modal-detail-footer-bookmark');
         const fallbackId = String(report.id).replace('featured-', '');
+        const hideBookmark = !!report.is_mine || ['resolved', 'completed', 'cancelled', 'hidden'].includes(report.status);
+        if (topBookmarkBtn) topBookmarkBtn.style.display = hideBookmark ? 'none' : '';
+        if (footerBookmarkBtn) footerBookmarkBtn.style.display = hideBookmark ? 'none' : '';
 
-        if (primaryBtn && btnLabel) {
-            if (report.status === 'resolved' || report.status === 'completed') {
-                btnLabel.textContent = 'Laporan Selesai';
-                if (btnIcon) btnIcon.setAttribute('data-lucide', 'check-circle-2');
-                primaryBtn.href = '#';
-                primaryBtn.style.background = '#64748b';
-                primaryBtn.style.pointerEvents = 'none';
-            } else if (report.is_mine || report.id === '1' || report.id === '5') {
-                btnLabel.textContent = 'Edit Laporan';
-                if (btnIcon) btnIcon.setAttribute('data-lucide', 'edit-3');
-                primaryBtn.href = `{{ url('/report') }}/${encodeURIComponent(fallbackId)}`;
-                primaryBtn.style.background = '#0f5791';
-                primaryBtn.style.pointerEvents = 'auto';
-            } else if (report.type === 'found') {
-                btnLabel.textContent = 'Ajukan Klaim Barang Ini';
-                if (btnIcon) btnIcon.setAttribute('data-lucide', 'shield-alert');
-                primaryBtn.href = `{{ route('messages') }}`;
-                primaryBtn.style.background = '#0f5791';
-                primaryBtn.style.pointerEvents = 'auto';
-            } else {
-                btnLabel.textContent = 'Saya Menemukan Barang Ini';
-                if (btnIcon) btnIcon.setAttribute('data-lucide', 'hand');
-                primaryBtn.href = `{{ route('messages') }}`;
-                primaryBtn.style.background = '#0f5791';
-                primaryBtn.style.pointerEvents = 'auto';
-            }
+        if (primaryBtn) {
+            const meta = (window.FindUMB && typeof window.FindUMB.getReportActionMeta === 'function')
+                ? window.FindUMB.getReportActionMeta(report)
+                : { label: report.is_mine ? 'Edit Laporan' : (report.type === 'found' ? 'Ajukan Klaim Barang Ini' : 'Saya Menemukan Barang Ini'), icon: report.is_mine ? 'edit-3' : (report.type === 'found' ? 'shield-check' : 'message-circle'), disabled: ['resolved', 'completed', 'cancelled', 'hidden', 'in_handover'].includes(report.status) };
+            primaryBtn.disabled = !!meta.disabled;
+            primaryBtn.style.background = meta.disabled ? '#64748b' : '#0f5791';
+            primaryBtn.style.pointerEvents = meta.disabled ? 'none' : 'auto';
+            primaryBtn.style.cursor = meta.disabled ? 'not-allowed' : 'pointer';
+            primaryBtn.innerHTML = `<i data-lucide="${meta.icon}" id="modal-detail-btn-icon"></i><span id="modal-detail-btn-label">${escapeHtml(meta.label)}</span>`;
+            modal.setAttribute('data-is-mine', report.is_mine ? '1' : '0');
+            modal.setAttribute('data-report-status', report.status || 'open');
         }
 
         // External Link to Full Report Page

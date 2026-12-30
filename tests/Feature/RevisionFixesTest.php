@@ -470,4 +470,157 @@ class RevisionFixesTest extends TestCase
             ->assertSee('>Panel Admin<', false)
             ->assertSee(route('admin.dashboard'), false);
     }
+
+    public function test_lost_report_direct_chat_flow_end_to_end_without_found_report(): void
+    {
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $finder = User::factory()->create(['email_verified_at' => now()]);
+
+        $lost = Report::factory()->lost()->ownedBy($owner)->create([
+            'title' => 'Dompet Hitam Hilang',
+            'status' => ReportStatus::Open,
+        ]);
+
+        // Owner sees report with is_mine = true on /api/reports/{id}, never can_contact_owner.
+        $this->actingAs($owner)->getJson('/api/reports/'.$lost->id)
+            ->assertOk()
+            ->assertJsonPath('data.is_mine', true)
+            ->assertJsonPath('data.can_contact_owner', false)
+            ->assertJsonPath('data.can_claim', false);
+
+        // Finder sees can_contact_owner = true on /api/reports/{id}.
+        $this->actingAs($finder)->getJson('/api/reports/'.$lost->id)
+            ->assertOk()
+            ->assertJsonPath('data.is_mine', false)
+            ->assertJsonPath('data.can_contact_owner', true)
+            ->assertJsonPath('data.can_claim', false);
+
+        // Finder initiates direct chat via contact-owner (NO duplicate found report created).
+        $first = $this->actingAs($finder)
+            ->postJson('/api/reports/'.$lost->id.'/contact-owner')
+            ->assertCreated()
+            ->assertJsonPath('existing', false)
+            ->assertJsonPath('data.report_type', 'lost')
+            ->assertJsonPath('data.status', 'submitted');
+
+        $claimId = $first->json('data.id');
+        $this->assertSame(0, Report::query()->where('type', ReportType::Found->value)->count());
+        $this->assertDatabaseHas('notifications', [
+            'user_id' => $owner->id,
+            'title' => 'Barang Ditemukan: Dompet Hitam Hilang',
+        ]);
+
+        // Idempotent: calling contact-owner again reopens the exact same thread.
+        $this->actingAs($finder)
+            ->postJson('/api/reports/'.$lost->id.'/contact-owner')
+            ->assertOk()
+            ->assertJsonPath('existing', true)
+            ->assertJsonPath('data.id', $claimId);
+
+        // Chat works immediately for both parties.
+        $this->actingAs($finder)
+            ->postJson('/api/claims/'.$claimId.'/messages', ['message' => 'Halo kak, saya menemukan dompetnya di kantin.'])
+            ->assertCreated();
+
+        $this->actingAs($owner)
+            ->getJson('/api/conversations')
+            ->assertOk()
+            ->assertJsonPath('data.0.report_type', 'lost')
+            ->assertJsonPath('data.0.i_am_report_owner', true);
+
+        // Owner approves -> in_handover -> both confirm -> completed & report resolved.
+        $this->actingAs($owner)
+            ->postJson('/api/claims/'.$claimId.'/select')
+            ->assertOk()
+            ->assertJsonPath('data.status', 'in_handover');
+
+        $this->actingAs($finder)
+            ->postJson('/api/claims/'.$claimId.'/confirm-handover')
+            ->assertOk()
+            ->assertJsonPath('completed', false);
+
+        $this->actingAs($owner)
+            ->postJson('/api/claims/'.$claimId.'/confirm-handover')
+            ->assertOk()
+            ->assertJsonPath('completed', true);
+
+        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
+        $this->getJson('/api/reports')->assertOk()->assertJsonPath('meta.total', 0);
+        $this->get('/')->assertOk()->assertDontSee('Dompet Hitam Hilang');
+        $this->get('/search')->assertOk()->assertDontSee('Dompet Hitam Hilang');
+    }
+
+    public function test_contact_owner_enforces_ownership_type_active_limit_and_br11(): void
+    {
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $finder = User::factory()->create(['email_verified_at' => now()]);
+        $lost = Report::factory()->lost()->ownedBy($owner)->create(['status' => ReportStatus::Open]);
+        $secondLost = Report::factory()->lost()->ownedBy($owner)->create(['status' => ReportStatus::Open]);
+        $found = Report::factory()->found()->ownedBy($owner)->create(['status' => ReportStatus::Open]);
+
+        // Guest blocked
+        $this->postJson('/api/reports/'.$lost->id.'/contact-owner')->assertUnauthorized();
+
+        // Owner cannot contact own lost report
+        $this->actingAs($owner)->postJson('/api/reports/'.$lost->id.'/contact-owner')->assertStatus(422);
+
+        // Cannot use contact-owner on found report
+        $this->actingAs($finder)->postJson('/api/reports/'.$found->id.'/contact-owner')->assertStatus(422);
+
+        // Active offer blocks contacting a second lost report (BR-05)
+        $res = $this->actingAs($finder)->postJson('/api/reports/'.$lost->id.'/contact-owner')->assertCreated();
+        $claimId = $res->json('data.id');
+        $this->actingAs($finder)->postJson('/api/reports/'.$secondLost->id.'/contact-owner')->assertStatus(422);
+
+        // After owner rejects, finder cannot re-contact the same lost report (BR-11),
+        // but CAN contact a different lost report.
+        $this->actingAs($owner)->postJson('/api/claims/'.$claimId.'/reject')->assertOk();
+        $this->actingAs($finder)->postJson('/api/reports/'.$lost->id.'/contact-owner')->assertStatus(422);
+        $this->actingAs($finder)->postJson('/api/reports/'.$secondLost->id.'/contact-owner')->assertCreated();
+    }
+
+    public function test_detail_and_modal_views_use_consistent_role_and_status_flows(): void
+    {
+        $owner = User::factory()->create(['email_verified_at' => now()]);
+        $inHandover = Report::factory()->lost()->ownedBy($owner)->create([
+            'title' => 'Jaket Dalam Serah Terima',
+            'status' => ReportStatus::InHandover,
+        ]);
+
+        // Welcome & Search use shared getReportActionMeta and handle is_mine cleanly
+        $this->actingAs($owner)->get('/')->assertOk()
+            ->assertSee('getReportActionMeta', false)
+            ->assertSee('report.is_mine', false);
+
+        $this->actingAs($owner)->get('/search')->assertOk()
+            ->assertSee('getReportActionMeta', false)
+            ->assertSee('report.is_mine', false);
+
+        // Notifications no longer hardcodes dummy IDs '1' or '5'
+        $this->actingAs($owner)->get('/notifications')->assertOk()
+            ->assertDontSee("report.id === '1' || report.id === '5'", false)
+            ->assertSee('getReportActionMeta', false);
+
+        // Saved Reports no longer sends lost items to /report/found?ref=
+        $this->actingAs($owner)->get('/saved-reports')->assertOk()
+            ->assertDontSee('report.found', false)
+            ->assertSee('getReportActionMeta', false);
+
+        // Detail page uses direct contact-owner flow and right-aligned transparent desktop bar
+        $this->actingAs($owner)->get('/report/'.$inHandover->id)->assertOk()
+            ->assertSee('contact-owner', false)
+            ->assertSee('background: transparent;', false)
+            ->assertSee('justify-content: flex-end;', false)
+            ->assertSee('FINDUMB_MY_CLAIM_ACTIVE', false);
+
+        // Messages send button has id="btn-send-chat" so read-only disables it
+        $this->actingAs($owner)->get('/messages')->assertOk()
+            ->assertSee('id="btn-send-chat"', false);
+
+        // My Reports hides Edit & Delete on non-open (in_handover) reports
+        $this->actingAs($owner)->get('/my-reports')->assertOk()
+            ->assertSee('Jaket Dalam Serah Terima')
+            ->assertDontSee("openEditModal('{$inHandover->id}')", false)
+            ->assertDontSee("openDeleteModal('{$inHandover->id}')", false);
+    }
 }

@@ -67,6 +67,8 @@ class ReportPageController extends Controller
             : null;
         $blockedByBr11 = $report->isClaimBlockedFor($viewer);
 
+        $activeMyClaim = $myClaim && $myClaim->isActive() ? $myClaim : null;
+
         return view('report-detail', [
             'viewer' => $viewer,
             'id' => (string) $report->id,
@@ -78,7 +80,10 @@ class ReportPageController extends Controller
                 : [],
             'isOwner' => $report->isOwnedBy($viewer),
             'canClaim' => $report->canBeClaimedBy($viewer),
-            'myClaim' => $myClaim && ($myClaim->isActive() || $blockedByBr11) ? $myClaim : null,
+            'canContactOwner' => $report->canContactOwner($viewer),
+            'myClaim' => $activeMyClaim ?? ($blockedByBr11 ? $myClaim : null),
+            'myClaimIsActive' => $activeMyClaim !== null,
+            'myClaimBlocked' => $blockedByBr11 && $activeMyClaim === null,
         ]);
     }
 }

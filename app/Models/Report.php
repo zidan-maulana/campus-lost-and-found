@@ -191,6 +191,22 @@ class Report extends Model
             && ! $this->isClaimBlockedFor($viewer);
     }
 
+    /** Apakah pengguna berhak menghubungi pemilik laporan hilang melalui chat. */
+    public function canContactOwner(?User $viewer): bool
+    {
+        if ($viewer === null || ! $this->isLost() || $this->status !== ReportStatus::Open || $this->isOwnedBy($viewer)) {
+            return false;
+        }
+
+        if ($this->isClaimBlockedFor($viewer)) {
+            return false;
+        }
+
+        $active = $viewer->activeClaim();
+
+        return $active === null || (int) $active->report_id === (int) $this->id;
+    }
+
     /**
      * Label status untuk UI.
      *

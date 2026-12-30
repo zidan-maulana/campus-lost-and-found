@@ -127,8 +127,9 @@ Route::prefix('api')->name('api.')->group(function () {
         Route::post('/reports/{report}/resolve', [ReportApiController::class, 'resolve'])->name('reports.resolve');
         Route::get('/my-reports', [ReportApiController::class, 'mine'])->name('reports.mine');
 
-        // Klaim
+        // Klaim & kontak penemu laporan hilang
         Route::post('/reports/{report}/claims', [ClaimApiController::class, 'store'])->name('claims.store');
+        Route::post('/reports/{report}/contact-owner', [ClaimApiController::class, 'contactOwner'])->name('claims.contact-owner');
         Route::get('/claims', [ClaimApiController::class, 'index'])->name('claims.index');
         Route::post('/claims/{claim}/reject', [ClaimApiController::class, 'reject'])->name('claims.reject');
         Route::post('/claims/{claim}/cancel', [ClaimApiController::class, 'cancel'])->name('claims.cancel');

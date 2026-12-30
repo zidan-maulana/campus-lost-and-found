@@ -1077,17 +1077,19 @@
                                 <i data-lucide="more-vertical"></i>
                             </button>
                             <div class="card-options-menu" id="options-menu-{{ $ui['id'] }}" onclick="event.stopPropagation()">
-                                <button type="button" class="card-option-item" onclick="openEditModal('{{ $ui['id'] }}')">
-                                    <i data-lucide="edit-3"></i>
-                                    <span>Edit Laporan</span>
-                                </button>
+                                @if ($statusVal === 'open')
+                                    <button type="button" class="card-option-item" onclick="openEditModal('{{ $ui['id'] }}')">
+                                        <i data-lucide="edit-3"></i>
+                                        <span>Edit Laporan</span>
+                                    </button>
+                                @endif
                                 @if (! $isResolved && $statusVal === 'open' && ($ui['type'] ?? 'lost') === 'lost')
                                     <button type="button" class="card-option-item" onclick="confirmResolveStatus('{{ $ui['id'] }}')">
                                         <i data-lucide="check-circle-2"></i>
                                         <span>Tandai Selesai</span>
                                     </button>
                                 @endif
-                                @if (! in_array($statusVal, ['resolved', 'cancelled', 'in_handover'], true))
+                                @if ($statusVal === 'open')
                                     <button type="button" class="card-option-item danger" onclick="openDeleteModal('{{ $ui['id'] }}')">
                                         <i data-lucide="trash-2"></i>
                                         <span>Hapus Laporan</span>
@@ -1472,8 +1474,9 @@
             }
 
             const isResolved = r.status === 'resolved' || r.status === 'completed';
+            const canEdit = r.status === 'open';
             const canResolve = !isResolved && r.status === 'open' && r.type === 'lost';
-            const canDelete = !['resolved', 'completed', 'cancelled', 'in_handover'].includes(r.status);
+            const canDelete = r.status === 'open';
 
             return `
                 <article class="my-report-card" data-id="${r.id}" onclick="handleCardClick(event, '${r.id}')">
@@ -1497,7 +1500,7 @@
                                     <i data-lucide="more-vertical"></i>
                                 </button>
                                 <div class="card-options-menu" id="options-menu-${r.id}" onclick="event.stopPropagation()">
-                                    <button type="button" class="card-option-item" onclick="openEditModal('${r.id}')">
+                                    <button type="button" class="card-option-item" onclick="openEditModal('${r.id}')" ${canEdit ? '' : 'style="display:none;"'}>
                                         <i data-lucide="edit-3"></i>
                                         <span>Edit Laporan</span>
                                     </button>
@@ -1635,6 +1638,27 @@
         const fullPageBtn = document.getElementById('modal-detail-open-full');
         if (fullPageBtn) {
             fullPageBtn.href = `{{ url('/report') }}/${encodeURIComponent(id)}`;
+        }
+
+        // Sync modal Edit & Delete buttons with report lock status
+        const modalEditBtn = document.getElementById('modal-detail-primary-btn');
+        const modalDeleteBtn = document.getElementById('modal-detail-btn-delete');
+        const canModify = report.status === 'open';
+        if (modalEditBtn) {
+            modalEditBtn.disabled = !canModify;
+            modalEditBtn.style.background = canModify ? '' : '#64748b';
+            modalEditBtn.style.pointerEvents = canModify ? 'auto' : 'none';
+            const label = report.status === 'in_handover'
+                ? 'Sedang Serah Terima'
+                : (report.status === 'resolved' || report.status === 'completed'
+                    ? 'Laporan Selesai'
+                    : (report.status === 'cancelled'
+                        ? 'Laporan Dibatalkan'
+                        : (report.status === 'hidden' ? 'Laporan Disembunyikan' : 'Edit Laporan')));
+            modalEditBtn.innerHTML = `<i data-lucide="${canModify ? 'edit-3' : (report.status === 'in_handover' ? 'handshake' : 'lock')}"></i><span id="modal-detail-btn-label">${escapeHtml(label)}</span>`;
+        }
+        if (modalDeleteBtn) {
+            modalDeleteBtn.style.display = canModify ? '' : 'none';
         }
 
         // Set active id for modal actions

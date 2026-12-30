@@ -2759,19 +2759,30 @@
         return (SERVER_REPORTS || []).find(r => String(r.id) === idStr) || null;
     }
 
-// Tombol utama di modal detail desktop → klaim sungguhan (PR-04).
+// Tombol utama di modal detail desktop:
+// - pemilik (open) → Edit Laporan (/report/{id}?edit=1)
+// - barang temuan  → form verifikasi klaim (/report/{id}?claim=1)
+// - barang hilang  → langsung buka chat dengan pemilik (POST /api/reports/{id}/contact-owner)
     function handleModalPrimaryAction() {
         const modal = document.getElementById('modal-desktop-detail');
         const id = modal ? modal.getAttribute('data-active-id') : null;
         if (!id) return;
 
-        if (window.FindUMB && typeof window.FindUMB.claimReport === 'function') {
-            window.FindUMB.claimReport(id);
+        const cleanId = String(id).replace('featured-', '');
+        const report = getReportDataById(cleanId);
+        if (report && report.is_mine) {
+            window.location.href = report.status === 'open'
+                ? `/report/${encodeURIComponent(cleanId)}?edit=1`
+                : `/report/${encodeURIComponent(cleanId)}`;
             return;
         }
 
-        // Fallback: buka halaman detail penuh (di sana tombolnya sudah benar).
-        window.location.href = '/report/' + String(id).replace('featured-', '');
+        if (window.FindUMB && typeof window.FindUMB.claimReport === 'function') {
+            window.FindUMB.claimReport(cleanId);
+            return;
+        }
+
+        window.location.href = `/report/${encodeURIComponent(cleanId)}`;
     }
 
     function openDesktopDetailModal(id) {
@@ -2864,23 +2875,23 @@
             descEl.textContent = report.features || 'Tidak ada catatan tambahan mengenai ciri khusus atau deskripsi fisik barang.';
         }
 
-        // Primary Action Button
+        // Primary Action Button & bookmark visibility (konsisten dengan /report/{id})
         const primaryBtn = document.getElementById('modal-detail-primary-btn');
-        const btnLabel = document.getElementById('modal-detail-btn-label');
-        if (primaryBtn && btnLabel) {
-            if (report.status === 'resolved' || report.status === 'completed') {
-                btnLabel.textContent = 'Laporan Selesai';
-                primaryBtn.style.background = '#64748b';
-                primaryBtn.style.pointerEvents = 'none';
-            } else if (report.type === 'found') {
-                btnLabel.textContent = 'Ajukan Klaim Barang Ini';
-                primaryBtn.style.background = '#0f5791';
-                primaryBtn.style.pointerEvents = 'auto';
-            } else {
-                btnLabel.textContent = 'Saya Menemukan Barang Ini';
-                primaryBtn.style.background = '#0f5791';
-                primaryBtn.style.pointerEvents = 'auto';
-            }
+        const topBookmarkBtn = document.getElementById('modal-detail-top-bookmark');
+        const footerBookmarkBtn = document.getElementById('modal-detail-footer-bookmark');
+        const hideBookmark = !!report.is_mine || ['resolved', 'completed', 'cancelled', 'hidden'].includes(report.status);
+        if (topBookmarkBtn) topBookmarkBtn.style.display = hideBookmark ? 'none' : '';
+        if (footerBookmarkBtn) footerBookmarkBtn.style.display = hideBookmark ? 'none' : '';
+
+        if (primaryBtn) {
+            const meta = (window.FindUMB && typeof window.FindUMB.getReportActionMeta === 'function')
+                ? window.FindUMB.getReportActionMeta(report)
+                : { label: report.is_mine ? 'Edit Laporan' : (report.type === 'found' ? 'Ajukan Klaim Barang Ini' : 'Saya Menemukan Barang Ini'), icon: report.is_mine ? 'edit-3' : (report.type === 'found' ? 'shield-check' : 'message-circle'), disabled: ['resolved', 'completed', 'cancelled', 'hidden', 'in_handover'].includes(report.status) };
+            primaryBtn.disabled = !!meta.disabled;
+            primaryBtn.style.background = meta.disabled ? '#64748b' : '#0f5791';
+            primaryBtn.style.pointerEvents = meta.disabled ? 'none' : 'auto';
+            primaryBtn.style.cursor = meta.disabled ? 'not-allowed' : 'pointer';
+            primaryBtn.innerHTML = `<i data-lucide="${meta.icon}" id="modal-detail-btn-icon"></i><span id="modal-detail-btn-label">${escapeHtml(meta.label)}</span>`;
         }
 
         // External Link to Full Report Page

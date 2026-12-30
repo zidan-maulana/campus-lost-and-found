@@ -146,6 +146,7 @@ class Claim extends Model
         return [
             'id' => (string) $this->id,
             'report_id' => (string) $this->report_id,
+            'report_type' => $this->report?->type?->value,
             'claimant_id' => (string) $this->claimant_id,
             'claimant_name' => $this->claimant?->name,
             'claimant_meta' => $this->claimant?->reporterMeta(),
@@ -156,6 +157,7 @@ class Claim extends Model
             'can_send_message' => $this->status->allowsChat(),
             'i_am_claimant' => $this->isClaimant($viewer),
             'i_am_finder' => $this->isFinder($viewer),
+            'i_am_report_owner' => $this->isFinder($viewer),
             // Bukti klaim hanya untuk dua pihak yang terlibat (PR-04/DEC-027).
             'proof_answer' => $isParticipant ? $this->proof_answer : null,
             'claim_reason' => $isParticipant ? $this->claim_reason : null,

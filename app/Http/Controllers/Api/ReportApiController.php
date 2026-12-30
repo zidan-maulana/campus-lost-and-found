@@ -85,6 +85,7 @@ class ReportApiController extends Controller
             'data' => array_merge($report->toUiArray($viewer), [
                 'claims' => $visibleClaims->map(fn ($claim) => $claim->toUiArray($viewer)),
                 'can_claim' => $report->canBeClaimedBy($viewer),
+                'can_contact_owner' => $report->canContactOwner($viewer),
             ]),
         ]);
     }

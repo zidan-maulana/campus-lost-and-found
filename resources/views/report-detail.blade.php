@@ -331,9 +331,44 @@
         transition: var(--transition);
     }
 
-    .btn-action-primary:active {
+    .btn-action-primary:active:not(:disabled) {
         background: #0b4372;
         transform: scale(0.99);
+    }
+
+    .btn-action-primary:disabled,
+    .btn-action-primary.is-disabled {
+        background: #64748b;
+        cursor: not-allowed;
+        opacity: 0.92;
+    }
+
+    @media (min-width: 1024px) {
+        .detail-content-card {
+            min-height: auto;
+            margin-bottom: 0;
+            padding: 1.65rem 2rem 1.25rem 2rem;
+            box-shadow: none;
+        }
+
+        .detail-bottom-nav {
+            position: static;
+            left: auto;
+            right: auto;
+            bottom: auto;
+            transform: none;
+            width: 100%;
+            max-width: none;
+            background: transparent;
+            border-top: none;
+            padding: 0.5rem 2rem 2rem 2rem;
+            justify-content: flex-end;
+        }
+
+        .btn-action-primary {
+            flex: 0 0 auto;
+            padding: 0 1.45rem;
+        }
     }
 
     .btn-action-primary svg, .btn-action-primary .lucide {
@@ -1062,25 +1097,45 @@
     // Current Report ID passed from Laravel route
     const currentReportId = @json($id ?? '1');
 
-    // Status klaim dari server (PR-04) — dipakai tombol aksi utama.
+    // Status klaim dari server — dipakai tombol aksi utama.
     const FINDUMB_IS_GUEST = @json($viewer === null);
     const FINDUMB_IS_OWNER = @json($isOwner ?? false);
     const FINDUMB_CAN_CLAIM = @json($canClaim ?? false);
+    const FINDUMB_CAN_CONTACT_OWNER = @json($canContactOwner ?? false);
     const FINDUMB_MY_CLAIM_ID = @json($myClaim?->id);
+    const FINDUMB_MY_CLAIM_ACTIVE = @json($myClaimIsActive ?? false);
+    const FINDUMB_MY_CLAIM_BLOCKED = @json($myClaimBlocked ?? false);
     const FINDUMB_REPORT_TYPE = @json($reportData['type'] ?? null);
+    const FINDUMB_REPORT_STATUS = @json($reportData['status'] ?? 'open');
     const FINDUMB_VERIFIED = @json($viewer?->hasVerifiedEmail() ?? false);
 
     /**
-     * Tombol aksi utama (PR-04):
-     *  - tamu           → ke halaman login
-     *  - pemilik        → edit laporan
-     *  - belum verifikasi / sudah punya klaim aktif → jelaskan alasannya
-     *  - barang temuan  → AJUKAN KLAIM lalu masuk ke chat klaim tersebut
-     *  - barang hilang  → arahkan buat laporan temuan
+     * Tombol aksi utama:
+     *  - status non-open (selain partisipan aktif) → nonaktif
+     *  - pemilik (open)  → buka modal edit laporan
+     *  - tamu            → arahkan ke halaman login
+     *  - belum verifikasi → beri tahu untuk verifikasi email
+     *  - punya percakapan aktif pada laporan ini → langsung buka /messages?claim={id}
+     *  - barang temuan   → buka modal verifikasi klaim
+     *  - barang hilang   → langsung buka chat dengan pemilik barang (tanpa buat laporan temuan baru)
      */
     async function handlePrimaryAction() {
         if (FINDUMB_IS_OWNER) {
-            openDetailEditModal();
+            if (FINDUMB_REPORT_STATUS === 'open') {
+                openDetailEditModal();
+            } else {
+                showToast('Laporan ini sudah terkunci atau berakhir sehingga tidak dapat diubah.');
+            }
+            return;
+        }
+
+        if (FINDUMB_MY_CLAIM_ACTIVE && FINDUMB_MY_CLAIM_ID) {
+            window.location.href = "{{ route('messages') }}?claim=" + encodeURIComponent(FINDUMB_MY_CLAIM_ID);
+            return;
+        }
+
+        if (FINDUMB_REPORT_STATUS !== 'open') {
+            showToast('Laporan ini sudah tidak menerima pengajuan baru.');
             return;
         }
 
@@ -1090,19 +1145,51 @@
         }
 
         if (!FINDUMB_VERIFIED) {
-            showToast('Verifikasi email kampus Anda terlebih dahulu untuk dapat mengajukan klaim.');
+            showToast('Verifikasi email kampus Anda terlebih dahulu untuk melanjutkan.');
             return;
         }
 
-        if (FINDUMB_MY_CLAIM_ID) {
-            window.location.href = "{{ route('messages') }}?claim=" + FINDUMB_MY_CLAIM_ID;
+        if (FINDUMB_MY_CLAIM_BLOCKED) {
+            showToast(FINDUMB_REPORT_TYPE === 'lost'
+                ? 'Anda sudah pernah menghubungi laporan ini dan tidak dapat mengulanginya.'
+                : 'Anda sudah pernah mengajukan klaim pada laporan ini dan tidak dapat mengulanginya.');
             return;
         }
 
         if (FINDUMB_REPORT_TYPE !== 'found') {
-            // Barang hilang + kita yang menemukan → buat laporan TEMUAN yang
-            // terhubung ke laporan hilang ini (pemiliknya otomatis dinotifikasi).
-            window.location.href = "{{ route('report.found') }}?ref=" + currentReportId;
+            if (!FINDUMB_CAN_CONTACT_OWNER) {
+                showToast('Anda masih memiliki klaim atau konfirmasi temuan aktif pada laporan lain. Selesaikan atau batalkan terlebih dahulu.');
+                return;
+            }
+
+            const primaryBtn = document.getElementById('btn-primary-action');
+            if (primaryBtn) primaryBtn.disabled = true;
+
+            try {
+                if (window.FindUMB && typeof window.FindUMB.contactLostOwner === 'function') {
+                    await window.FindUMB.contactLostOwner(currentReportId);
+                    return;
+                }
+
+                const res = await fetch(`{{ url('/api/reports') }}/${encodeURIComponent(currentReportId)}/contact-owner`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'X-CSRF-TOKEN': window.FindUMB_CSRF || '',
+                        'Accept': 'application/json',
+                    },
+                });
+                const payload = await res.json().catch(() => ({}));
+                if (!res.ok) throw new Error(payload.message || 'Gagal membuka percakapan dengan pemilik barang.');
+                const claimId = payload?.data?.id;
+                showToast(payload.message || 'Membuka percakapan...');
+                window.location.href = claimId
+                    ? "{{ route('messages') }}?claim=" + encodeURIComponent(claimId)
+                    : "{{ route('messages') }}";
+            } catch (err) {
+                if (primaryBtn) primaryBtn.disabled = false;
+                showToast(err.message || 'Gagal membuka percakapan dengan pemilik barang.');
+            }
             return;
         }
 
@@ -1402,41 +1489,59 @@
             featEl.textContent = (report.features || 'Tidak ada catatan deskripsi tambahan yang disertakan.').trim();
         }
 
-        // Owner Checking Logic: jika laporan milik user sendiri
+        // Owner Checking Logic & status-aware primary action button
         const isOwner = serverReport ? !!report.is_mine : (isMyReport(report.id) || !!report.is_mine);
+        const status = String(report.status || FINDUMB_REPORT_STATUS || 'open');
         const topBookmarkBtn = document.getElementById('btn-top-bookmark');
         const bottomBookmarkBtn = document.getElementById('btn-bookmark-action');
         const bottomDeleteBtn = document.getElementById('btn-action-delete-mine');
         const primaryBtn = document.getElementById('btn-primary-action');
-        const actionLabel = document.getElementById('btn-action-label');
+
+        const setPrimaryBtn = (icon, label, disabled) => {
+            if (!primaryBtn) return;
+            primaryBtn.disabled = !!disabled;
+            primaryBtn.classList.toggle('is-disabled', !!disabled);
+            primaryBtn.innerHTML = `<i data-lucide="${icon}"></i><span id="btn-action-label">${escapeHtml(label)}</span>`;
+        };
 
         if (isOwner) {
-            // Hide bookmark button for report author
             if (topBookmarkBtn) topBookmarkBtn.style.display = 'none';
-
-            // Sembunyikan tombol simpan bawah, tampilkan tombol hapus
             if (bottomBookmarkBtn) bottomBookmarkBtn.style.display = 'none';
-            if (bottomDeleteBtn) bottomDeleteBtn.style.display = 'flex';
+            if (bottomDeleteBtn) bottomDeleteBtn.style.display = (status === 'open') ? 'flex' : 'none';
 
-            // Pemilik: tombol utama = edit laporan (handlePrimaryAction menanganinya).
-            if (primaryBtn) {
-                primaryBtn.innerHTML = `<i data-lucide="edit-3"></i><span>Edit Laporan</span>`;
+            if (status === 'open') {
+                setPrimaryBtn('edit-3', 'Edit Laporan', false);
+            } else if (status === 'in_handover') {
+                setPrimaryBtn('handshake', 'Sedang Serah Terima', true);
+            } else if (status === 'resolved' || status === 'completed') {
+                setPrimaryBtn('check-circle-2', 'Laporan Selesai', true);
+            } else if (status === 'cancelled') {
+                setPrimaryBtn('x-circle', 'Laporan Dibatalkan', true);
+            } else {
+                setPrimaryBtn('eye-off', 'Laporan Disembunyikan', true);
             }
         } else {
-            if (topBookmarkBtn) topBookmarkBtn.style.display = 'flex';
-            if (bottomBookmarkBtn) bottomBookmarkBtn.style.display = 'flex';
+            const hideBookmark = ['resolved', 'completed', 'cancelled', 'hidden'].includes(status);
+            if (topBookmarkBtn) topBookmarkBtn.style.display = hideBookmark ? 'none' : 'flex';
+            if (bottomBookmarkBtn) bottomBookmarkBtn.style.display = hideBookmark ? 'none' : 'flex';
             if (bottomDeleteBtn) bottomDeleteBtn.style.display = 'none';
 
-            if (primaryBtn && actionLabel) {
-                // Jangan pasang href/onclick palsu: handlePrimaryAction() yang
-                // benar-benar mengajukan klaim ke /api/reports/{id}/claims.
-                if (report.type === 'found') {
-                    actionLabel.textContent = 'Saya Pemilik Barang Ini (Klaim)';
-                    primaryBtn.innerHTML = `<i data-lucide="shield-check"></i><span>Saya Pemilik Barang Ini (Klaim)</span>`;
-                } else {
-                    actionLabel.textContent = 'Saya Menemukan Barang Ini';
-                    primaryBtn.innerHTML = `<i data-lucide="hand"></i><span>Saya Menemukan Barang Ini</span>`;
-                }
+            if (FINDUMB_MY_CLAIM_ACTIVE && FINDUMB_MY_CLAIM_ID) {
+                setPrimaryBtn('message-circle', 'Buka Percakapan', false);
+            } else if (status === 'in_handover') {
+                setPrimaryBtn('handshake', 'Sedang Serah Terima', true);
+            } else if (status === 'resolved' || status === 'completed') {
+                setPrimaryBtn('check-circle-2', 'Laporan Selesai', true);
+            } else if (status === 'cancelled') {
+                setPrimaryBtn('x-circle', 'Laporan Dibatalkan', true);
+            } else if (status === 'hidden') {
+                setPrimaryBtn('eye-off', 'Laporan Disembunyikan', true);
+            } else if (FINDUMB_MY_CLAIM_BLOCKED) {
+                setPrimaryBtn('ban', report.type === 'lost' ? 'Sudah Pernah Dihubungi' : 'Tidak Dapat Klaim Ulang', true);
+            } else if (report.type === 'found') {
+                setPrimaryBtn('shield-check', 'Ajukan Klaim Barang Ini', false);
+            } else {
+                setPrimaryBtn('message-circle', 'Saya Menemukan Barang Ini', false);
             }
             syncBookmarkButtonState();
         }
@@ -1757,7 +1862,9 @@
             backBtn.addEventListener('click', handleDetailBack);
         }
         const params = new URLSearchParams(window.location.search);
-        if (params.get('claim') === '1' && !FINDUMB_IS_OWNER && FINDUMB_CAN_CLAIM && FINDUMB_REPORT_TYPE === 'found') {
+        if (params.get('edit') === '1' && FINDUMB_IS_OWNER && FINDUMB_REPORT_STATUS === 'open') {
+            openDetailEditModal();
+        } else if (params.get('claim') === '1' && !FINDUMB_IS_OWNER && FINDUMB_CAN_CLAIM && FINDUMB_REPORT_TYPE === 'found') {
             openClaimModal();
         }
     }

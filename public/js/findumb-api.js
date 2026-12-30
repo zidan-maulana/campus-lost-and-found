@@ -716,20 +716,31 @@
 
         if (status === 'submitted') {
             const iAmFinder = !!claim.i_am_finder;
+            const isLostReport = claim.report_type === 'lost';
             const title = document.getElementById('claim-decision-title');
             const sub = document.getElementById('claim-decision-subtitle');
             const tag = document.getElementById('claim-decision-tag');
+            const rejectBtn = document.getElementById('btn-reject-claim');
+            const cancelSelfBtn = document.getElementById('btn-cancel-claim-self');
 
-            if (title) title.textContent = iAmFinder ? 'Klaim Menunggu Keputusan' : 'Menunggu Persetujuan';
-            if (sub) sub.textContent = iAmFinder
-                ? 'Cek bukti, lalu setujui atau tolak.'
-                : 'Penemu sedang meninjau klaimmu.';
+            if (title) {
+                title.textContent = isLostReport
+                    ? (iAmFinder ? 'Konfirmasi Temuan' : 'Menunggu Konfirmasi Pemilik')
+                    : (iAmFinder ? 'Klaim Menunggu Keputusan' : 'Menunggu Persetujuan');
+            }
+            if (sub) {
+                sub.textContent = isLostReport
+                    ? (iAmFinder ? 'Cek info penemu di chat, lalu setujui atau tolak.' : 'Pemilik barang sedang memeriksa pesanmu.')
+                    : (iAmFinder ? 'Cek bukti, lalu setujui atau tolak.' : 'Penemu sedang meninjau klaimmu.');
+            }
             if (tag) tag.textContent = iAmFinder ? 'Perlu Tindakan' : 'Menunggu';
+            if (rejectBtn) rejectBtn.textContent = isLostReport ? 'Tolak Tawaran' : 'Tolak Klaim';
+            if (cancelSelfBtn) cancelSelfBtn.textContent = isLostReport ? 'Batalkan Tawaran' : 'Batalkan Klaim';
             if (actions) actions.style.display = iAmFinder ? 'flex' : 'none';
             const cancelSelfWrap = document.getElementById('claim-cancel-self-wrap');
             if (cancelSelfWrap) cancelSelfWrap.style.display = !iAmFinder ? 'block' : 'none';
 
-            // DEC-027 — penemu melihat jawaban verifikasi & foto bukti pengklaim.
+            // DEC-027 — penemu barang temuan melihat jawaban verifikasi & foto bukti pengklaim.
             const proofBox = document.getElementById('claim-proof-detail');
             const proofText = document.getElementById('claim-proof-answer-text');
             const proofLink = document.getElementById('claim-proof-photo-link');
@@ -737,7 +748,7 @@
             const photo = claim.proof_attachment_url || null;
 
             if (proofBox && proofText && proofLink) {
-                const showProof = iAmFinder && (answer !== '' || photo);
+                const showProof = iAmFinder && !isLostReport && (answer !== '' || photo);
                 proofBox.style.display = showProof ? 'block' : 'none';
 
                 if (showProof) {
@@ -854,8 +865,60 @@
     }
 
     /**
-     * Aksi "Ajukan Klaim" untuk modal detail desktop.
-     * Dipakai tombol di welcome / search / notifications.
+     * Metadata tombol utama konsisten di semua modal detail & halaman /report/{id}.
+     */
+    function getReportActionMeta(report) {
+        const status = report && report.status ? String(report.status) : 'open';
+        const isMine = !!(report && report.is_mine);
+        const type = report && report.type ? String(report.type) : 'lost';
+
+        if (status === 'resolved' || status === 'completed') {
+            return { label: 'Laporan Selesai', icon: 'check-circle-2', disabled: true, action: 'none' };
+        }
+        if (status === 'cancelled') {
+            return { label: 'Laporan Dibatalkan', icon: 'x-circle', disabled: true, action: 'none' };
+        }
+        if (status === 'hidden') {
+            return { label: 'Laporan Disembunyikan', icon: 'eye-off', disabled: true, action: 'none' };
+        }
+        if (isMine) {
+            if (status === 'in_handover') {
+                return { label: 'Sedang Serah Terima', icon: 'handshake', disabled: true, action: 'none' };
+            }
+            return { label: 'Edit Laporan', icon: 'edit-3', disabled: false, action: 'edit' };
+        }
+        if (status === 'in_handover') {
+            return { label: 'Sedang Serah Terima', icon: 'handshake', disabled: true, action: 'none' };
+        }
+        if (type === 'found') {
+            return { label: 'Ajukan Klaim Barang Ini', icon: 'shield-check', disabled: false, action: 'claim' };
+        }
+        return { label: 'Saya Menemukan Barang Ini', icon: 'message-circle', disabled: false, action: 'contact_owner' };
+    }
+
+    /**
+     * Buka chat langsung dengan pemilik laporan barang hilang tanpa membuat
+     * laporan barang temuan baru.
+     */
+    async function contactLostOwner(reportId) {
+        const id = String(reportId || '').replace('featured-', '');
+        if (!id) return;
+
+        if (!isAuthed) {
+            window.location.href = '/login?redirect=' + encodeURIComponent('/report/' + id);
+            return;
+        }
+
+        const res = await api.post('/api/reports/' + encodeURIComponent(id) + '/contact-owner', {});
+        const claimId = res && res.data ? res.data.id : null;
+        toast(res && res.message ? res.message : 'Membuka percakapan dengan pemilik barang...');
+        window.location.href = claimId
+            ? '/messages?claim=' + encodeURIComponent(claimId)
+            : '/messages';
+    }
+
+    /**
+     * Aksi utama untuk modal detail desktop (welcome / search / notifications / saved-reports).
      */
     async function claimReport(reportId) {
         const id = String(reportId || '').replace('featured-', '');
@@ -868,7 +931,7 @@
 
         let report = null;
         try {
-            const res = await api.get('/api/reports/' + id);
+            const res = await api.get('/api/reports/' + encodeURIComponent(id));
             report = res.data;
         } catch (e) {
             toast(e.message || 'Laporan tidak dapat dimuat.', 'error');
@@ -877,19 +940,15 @@
 
         if (!report) return;
 
-        // Pemilik laporan tidak mengklaim barangnya sendiri.
+        // Pemilik laporan: arahkan ke halaman detail untuk edit (bila masih open).
         if (report.is_mine) {
-            window.location.href = '/report/' + id;
+            window.location.href = report.status === 'open'
+                ? '/report/' + encodeURIComponent(id) + '?edit=1'
+                : '/report/' + encodeURIComponent(id);
             return;
         }
 
-        // Klaim hanya untuk barang temuan (PR-04). Kalau ini laporan HILANG dan
-        // kita yang menemukannya → buat laporan temuan yang terhubung ke sini.
-        if (report.type !== 'found') {
-            window.location.href = '/report/found?ref=' + id;
-            return;
-        }
-
+        // Bila pengguna sudah memiliki percakapan/klaim aktif pada laporan ini, langsung buka chat.
         const activeClaim = Array.isArray(report.claims)
             ? report.claims.find(function (c) {
                 return c && c.i_am_claimant && c.is_active;
@@ -901,13 +960,27 @@
             return;
         }
 
+        if (report.status !== 'open') {
+            toast('Laporan ini sudah tidak menerima pengajuan baru.', 'error');
+            return;
+        }
+
+        // Laporan HILANG: langsung buka chat dengan pemilik barang (tidak buat laporan temuan baru).
+        if (report.type === 'lost') {
+            try {
+                await contactLostOwner(id);
+            } catch (e) {
+                toast(e.message || 'Gagal membuka percakapan dengan pemilik barang.', 'error');
+            }
+            return;
+        }
+
         if (!report.can_claim) {
             toast('Klaim belum bisa diajukan: mungkin ada klaim aktif lain atau laporan sudah tidak menerima klaim.', 'error');
             return;
         }
 
-        // Buka halaman detail agar pengguna mengisi pertanyaan verifikasi & alasan
-        // klaim melalui modal resmi (DEC-027), bukan mengirim payload kosong.
+        // Laporan TEMUAN: buka halaman detail agar pengguna mengisi pertanyaan verifikasi & alasan klaim.
         window.location.href = '/report/' + encodeURIComponent(id) + '?claim=1';
     }
 
@@ -1037,6 +1110,8 @@
         openReport: openReport,
         openThread: openThread,
         claimReport: claimReport,
+        contactLostOwner: contactLostOwner,
+        getReportActionMeta: getReportActionMeta,
         saveReportEdit: saveReportEdit,
         toggleBookmark: toggleBookmark,
         loadThread: loadThread,

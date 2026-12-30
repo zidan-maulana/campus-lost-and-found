@@ -123,6 +123,7 @@ class ChatService
             return [
                 'claim_id' => (string) $claim->id,
                 'report_id' => (string) $claim->report_id,
+                'report_type' => $claim->report?->type?->value,
                 'item_title' => $claim->report?->title,
                 'item_image' => $claim->report?->imageUrl(),
                 'counterpart_name' => $counterpart?->name,
@@ -136,6 +137,7 @@ class ChatService
                 'time_display' => $lastMessage?->created_at?->diffForHumans(short: true),
                 'unread' => $claim->messages()->where('sender_id', '!=', $user->id)->whereNull('read_at')->exists(),
                 'i_am_claimant' => $claim->isClaimant($user),
+                'i_am_report_owner' => $claim->isFinder($user),
                 'confirmations_count' => $claim->confirmations()->count(),
                 'i_confirmed' => $claim->confirmations()->where('user_id', $user->id)->exists(),
             ];

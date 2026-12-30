@@ -40,11 +40,19 @@ class NotificationService
             return;
         }
 
+        $isLost = $claim->report?->isLost() ?? false;
+        $title = $isLost
+            ? 'Barang Ditemukan: '.$claim->report->title
+            : 'Pengajuan Klaim: '.$claim->report->title;
+        $body = $isLost
+            ? ($claim->claimant?->name ?? 'Civitas').' mengaku menemukan barang Anda dan membuka percakapan.'
+            : ($claim->claimant?->name ?? 'Civitas').' mengajukan klaim kepemilikan atas barang temuan Anda.';
+
         $this->send(
             $finder,
             'claim',
-            'Pengajuan Klaim: '.$claim->report->title,
-            ($claim->claimant?->name ?? 'Civitas').' mengajukan klaim kepemilikan atas barang temuan Anda.',
+            $title,
+            $body,
             $this->claimUrl($claim),
             ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
         );
@@ -97,11 +105,14 @@ class NotificationService
     public function handoverStarted(Claim $claim): void
     {
         if ($claimant = $claim->claimant) {
+            $isLost = $claim->report?->isLost() ?? false;
             $this->send(
                 $claimant,
                 'handover',
-                'Klaim Disetujui: '.$claim->report->title,
-                'Penemu menyetujui klaim Anda dan mengajak proses serah terima. Silakan diskusikan waktu dan lokasi melalui chat.',
+                ($isLost ? 'Tawaran Temuan Disetujui: ' : 'Klaim Disetujui: ').$claim->report->title,
+                $isLost
+                    ? 'Pemilik barang menyetujui laporan temuan Anda dan mengajak proses serah terima. Silakan diskusikan waktu dan lokasi melalui chat.'
+                    : 'Penemu menyetujui klaim Anda dan mengajak proses serah terima. Silakan diskusikan waktu dan lokasi melalui chat.',
                 $this->claimUrl($claim),
                 ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
             );
@@ -112,11 +123,14 @@ class NotificationService
     public function claimRejected(Claim $claim): void
     {
         if ($claimant = $claim->claimant) {
+            $isLost = $claim->report?->isLost() ?? false;
             $this->send(
                 $claimant,
                 'warning',
-                'Klaim Ditolak: '.$claim->report->title,
-                'Penemu menolak pengajuan klaim Anda. Anda tidak dapat mengajukan klaim ulang pada laporan yang sama.',
+                ($isLost ? 'Tawaran Ditolak: ' : 'Klaim Ditolak: ').$claim->report->title,
+                $isLost
+                    ? 'Pemilik barang menolak konfirmasi temuan Anda. Anda tidak dapat menghubungi ulang laporan yang sama.'
+                    : 'Penemu menolak pengajuan klaim Anda. Anda tidak dapat mengajukan klaim ulang pada laporan yang sama.',
                 route('my.reports'),
                 ['claim_id' => $claim->id, 'report_id' => $claim->report_id],
             );

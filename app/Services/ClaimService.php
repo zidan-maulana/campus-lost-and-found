@@ -86,6 +86,76 @@ class ClaimService
     }
 
     /**
+     * Penemu menghubungi langsung pemilik laporan barang hilang lewat chat privat
+     * tanpa harus membuat laporan barang temuan baru.
+     *
+     * @return array{claim: Claim, existing: bool}
+     */
+    public function submitFoundOffer(User $finder, Report $lostReport): array
+    {
+        if (! $finder->isActive()) {
+            throw new BusinessRuleException('Akun Anda sedang ditangguhkan sehingga tidak dapat menghubungi pelapor.');
+        }
+
+        if (! $lostReport->isLost()) {
+            throw new BusinessRuleException('Fitur hubungi pemilik hanya untuk laporan barang hilang. Untuk barang temuan, silakan ajukan klaim.');
+        }
+
+        if ($lostReport->isOwnedBy($finder)) {
+            throw new BusinessRuleException('Anda tidak dapat menghubungi laporan barang milik Anda sendiri.');
+        }
+
+        try {
+            return DB::transaction(function () use ($finder, $lostReport) {
+                $lockedReport = Report::whereKey($lostReport->id)->lockForUpdate()->firstOrFail();
+
+                // Idempoten: bila sudah punya percakapan aktif pada laporan ini, langsung buka kembali.
+                $existing = Claim::query()
+                    ->where('report_id', $lockedReport->id)
+                    ->where('claimant_id', $finder->id)
+                    ->whereIn('status', ClaimStatus::activeValues())
+                    ->first();
+
+                if ($existing) {
+                    return [
+                        'claim' => $existing->fresh(['report.user', 'claimant']),
+                        'existing' => true,
+                    ];
+                }
+
+                if ($lockedReport->status !== ReportStatus::Open) {
+                    throw new BusinessRuleException('Laporan ini sudah tidak menerima konfirmasi temuan baru.');
+                }
+
+                $this->assertNotBlockedFromReclaiming($finder, $lockedReport, 'Anda sudah pernah menghubungi laporan ini dan tidak dapat mengulanginya.');
+                $this->assertNoActiveClaim($finder, 'Anda masih memiliki klaim atau konfirmasi temuan aktif pada laporan lain. Selesaikan atau batalkan terlebih dahulu.');
+
+                $claim = Claim::create([
+                    'report_id' => $lockedReport->id,
+                    'claimant_id' => $finder->id,
+                    'status' => ClaimStatus::Submitted,
+                    'claim_reason' => 'Menemukan barang yang dilaporkan hilang.',
+                    'submitted_at' => now(),
+                ]);
+
+                $this->recordHistory($claim, null, ClaimStatus::Submitted, $finder, 'Penemu menghubungi pemilik barang hilang melalui chat.');
+                $this->notifications->claimSubmitted($claim);
+
+                return [
+                    'claim' => $claim->fresh(['report.user', 'claimant']),
+                    'existing' => false,
+                ];
+            });
+        } catch (QueryException $e) {
+            if ($this->isUniqueViolation($e)) {
+                throw new BusinessRuleException('Anda masih memiliki klaim atau konfirmasi temuan aktif pada laporan lain.');
+            }
+
+            throw $e;
+        }
+    }
+
+    /**
      * Penemu menolak klaim sebelum tahap serah terima (FR-07).
      */
     public function reject(Claim $claim, User $finder, ?string $reason = null): Claim
@@ -309,7 +379,7 @@ class ClaimService
 
     // ------------------------------------------------------------- internal
 
-    private function assertNoActiveClaim(User $claimant): void
+    private function assertNoActiveClaim(User $claimant, ?string $message = null): void
     {
         $hasActive = Claim::query()
             ->where('claimant_id', $claimant->id)
@@ -317,7 +387,7 @@ class ClaimService
             ->exists();
 
         if ($hasActive) {
-            throw new BusinessRuleException('Anda masih memiliki klaim aktif. Selesaikan atau batalkan klaim tersebut sebelum mengajukan klaim baru.');
+            throw new BusinessRuleException($message ?? 'Anda masih memiliki klaim aktif. Selesaikan atau batalkan klaim tersebut sebelum mengajukan klaim baru.');
         }
     }
 
@@ -325,7 +395,7 @@ class ClaimService
      * BR-11: klaim yang ditolak atau dibatalkan sendiri tidak boleh diulang
      * pada laporan yang sama; kedaluwarsa atau dibatalkan penemu boleh diulang.
      */
-    private function assertNotBlockedFromReclaiming(User $claimant, Report $report): void
+    private function assertNotBlockedFromReclaiming(User $claimant, Report $report, ?string $message = null): void
     {
         $blocked = Claim::query()
             ->where('report_id', $report->id)
@@ -340,7 +410,7 @@ class ClaimService
             ->exists();
 
         if ($blocked) {
-            throw new BusinessRuleException('Anda sudah pernah mengajukan klaim pada laporan ini dan tidak dapat mengulanginya.');
+            throw new BusinessRuleException($message ?? 'Anda sudah pernah mengajukan klaim pada laporan ini dan tidak dapat mengulanginya.');
         }
     }
 

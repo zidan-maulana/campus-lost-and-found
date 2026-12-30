@@ -83,6 +83,23 @@ class ClaimApiController extends Controller
         ], 201);
     }
 
+    /**
+     * POST /api/reports/{report}/contact-owner — penemu langsung menghubungi
+     * pemilik laporan barang hilang lewat chat privat tanpa membuat laporan baru.
+     */
+    public function contactOwner(Request $request, Report $report): JsonResponse
+    {
+        $result = $this->claims->submitFoundOffer($request->user(), $report);
+
+        return response()->json([
+            'message' => $result['existing']
+                ? 'Membuka percakapan Anda dengan pemilik barang.'
+                : 'Percakapan dengan pemilik barang berhasil dibuka.',
+            'data' => $result['claim']->toUiArray($request->user()),
+            'existing' => $result['existing'],
+        ], $result['existing'] ? 200 : 201);
+    }
+
     public function reject(Request $request, Claim $claim): JsonResponse
     {
         $validated = $request->validate([
