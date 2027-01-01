@@ -105,6 +105,13 @@ class HandoverService
             $report->update(['status' => ReportStatus::Resolved]);
             $report->savedBy()->detach();
 
+            // DEC-030 — laporan hilang yang ditautkan baru ditutup DI SINI,
+            // setelah serah terima benar-benar dikonfirmasi kedua pihak.
+            // Sebelumnya laporan hilang langsung tertutup begitu laporan
+            // temuan dibuat, padahal barangnya belum tentu sama dan belum
+            // tentu kembali ke pemiliknya.
+            $this->closeLinkedLostReport($report);
+
             // Klaim mengantre diakhiri tanpa sanksi (DEC-025 poin 6).
             $queued = Claim::query()
                 ->where('report_id', $report->id)
@@ -132,6 +139,41 @@ class HandoverService
         }
 
         $this->notifications->handoverCompleted($claim);
+    }
+
+    /**
+     * Tutup laporan HILANG yang menjadi rujukan laporan temuan ini.
+     *
+     * Dipanggil hanya saat serah terima selesai (dua pihak konfirmasi), jadi
+     * status `resolved` di laporan hilang berarti barangnya benar-benar sudah
+     * kembali — bukan sekadar "ada laporan temuan baru".
+     */
+    private function closeLinkedLostReport(Report $found): void
+    {
+        if (! $found->isFound() || ! $found->reference_report_id) {
+            return;
+        }
+
+        $lost = Report::whereKey($found->reference_report_id)->lockForUpdate()->first();
+
+        if (! $lost || ! $lost->isLost()) {
+            return;
+        }
+
+        $lost->update(['status' => ReportStatus::Resolved]);
+        $lost->savedBy()->detach();
+
+        if ($lost->user) {
+            $this->notifications->send(
+                $lost->user,
+                'system',
+                'Barang Anda Sudah Kembali',
+                'Serah terima untuk "'.$lost->title.'" telah dikonfirmasi kedua pihak. '
+                    .'Laporan kehilangan Anda ditutup sebagai selesai.',
+                route('report.detail', $lost->id, absolute: false),
+                ['report_id' => $lost->id, 'reference_report_id' => $found->id],
+            );
+        }
     }
 
     private function confirmationCount(Claim $claim): int

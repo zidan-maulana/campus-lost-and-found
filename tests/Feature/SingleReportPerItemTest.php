@@ -32,7 +32,7 @@ class SingleReportPerItemTest extends TestCase
         $this->reports = app(ReportService::class);
     }
 
-    public function test_laporan_temuan_dari_laporan_hilang_menutup_laporan_hilangnya(): void
+    public function test_laporan_temuan_baru_tidak_menutup_laporan_hilang(): void
     {
         $owner = User::factory()->create();
         $finder = User::factory()->create();
@@ -45,8 +45,10 @@ class SingleReportPerItemTest extends TestCase
         ]);
 
         $this->assertSame($lost->id, $found->reference_report_id);
-        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
-        $this->assertSame('Sudah Ketemu', $lost->fresh()->statusLabel());
+
+        // DEC-030 — laporan hilang TIDAK ditutup hanya karena ada laporan temuan
+        // baru. Barangnya belum tentu sama, dan belum tentu sudah kembali.
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
     }
 
     public function test_laporan_hilang_yang_sudah_ketemu_tidak_tampil_di_katalog(): void
@@ -80,7 +82,7 @@ class SingleReportPerItemTest extends TestCase
         $this->getJson('/api/reports/'.$report->id)->assertOk();
     }
 
-    public function test_membatalkan_laporan_temuan_membuka_kembali_laporan_hilang(): void
+    public function test_membatalkan_laporan_temuan_tidak_mengubah_status_laporan_hilang(): void
     {
         $owner = User::factory()->create();
         $finder = User::factory()->create();
@@ -92,11 +94,62 @@ class SingleReportPerItemTest extends TestCase
             'reference_report_id' => $lost->id,
         ]);
 
-        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
+        // DEC-030 — laporan hilang tetap terbuka sejak awal, jadi pembatalan
+        // laporan temuan tidak perlu "membukanya kembali".
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
 
         $this->reports->cancel($found->fresh(), $finder);
 
         $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
+    }
+
+    /**
+     * DEC-030 — aturan inti: laporan hilang tertutup HANYA saat serah terima
+     * selesai dikonfirmasi dua pihak, bukan saat laporan temuan dibuat.
+     */
+    public function test_laporan_hilang_baru_tertutup_setelah_serah_terima_selesai(): void
+    {
+        $owner = User::factory()->create();
+        $finder = User::factory()->create();
+
+        $lost = Report::factory()->lost()->ownedBy($owner)->create(['title' => 'Charger Type-C Putih']);
+
+        $found = $this->reports->create($finder, [
+            'type' => 'found',
+            'title' => 'Charger Type-C Putih',
+            'reference_report_id' => $lost->id,
+        ]);
+
+        // 1. Laporan temuan dibuat → laporan hilang MASIH terbuka.
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
+
+        // 2. Klaim diajukan → masih terbuka.
+        $claim = app(\App\Services\ClaimService::class)
+            ->submit($owner, $found->fresh(), ['proof_answer' => 'Ada stiker UMB di kabelnya.']);
+
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
+
+        // 3. Penemu setuju, masuk serah terima → masih terbuka.
+        app(\App\Services\ClaimService::class)->selectForHandover($claim->fresh(), $finder);
+
+        $this->assertSame(ReportStatus::InHandover, $found->fresh()->status);
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
+
+        // 4. Baru satu pihak konfirmasi → masih terbuka.
+        $handover = app(\App\Services\HandoverService::class);
+        $first = $handover->confirm($claim->fresh(), $owner);
+
+        $this->assertFalse($first['completed']);
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
+
+        // 5. Pihak kedua konfirmasi → serah terima selesai, laporan hilang tertutup.
+        $second = $handover->confirm($claim->fresh(), $finder);
+
+        $this->assertTrue($second['completed']);
+        $this->assertSame('completed', $claim->fresh()->status->value);
+        $this->assertSame(ReportStatus::Resolved, $found->fresh()->status);
+        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
+        $this->assertSame('Sudah Ketemu', $lost->fresh()->statusLabel());
     }
 
     public function test_laporan_temuan_ganda_untuk_barang_sama_ditolak(): void
@@ -187,14 +240,14 @@ class SingleReportPerItemTest extends TestCase
             ])
             ->assertCreated();
 
-        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
-        $this->assertSame('Sudah Ketemu', $lost->fresh()->statusLabel());
+        // DEC-030 — laporan hilang masih terbuka: barangnya belum kembali.
+        $this->assertSame(ReportStatus::Open, $lost->fresh()->status);
 
         $found = Report::query()->where('type', 'found')->where('user_id', $finder->id)->firstOrFail();
         $this->assertSame($lost->id, $found->reference_report_id);
 
-        // 2. Laporan hilang sudah tidak tampil di katalog.
-        $this->getJson('/api/reports?type=lost')->assertJsonPath('meta.total', 0);
+        // 2. Laporan hilang masih tampil di katalog (penemu lain masih bisa bantu).
+        $this->getJson('/api/reports?type=lost')->assertJsonPath('meta.total', 1);
 
         // 3. Pengklaim mengajukan klaim dengan jawaban verifikasi.
         $this->actingAs($owner)
@@ -222,8 +275,14 @@ class SingleReportPerItemTest extends TestCase
         $this->assertSame('completed', \App\Models\Claim::query()->find($claimId)->status->value);
         $this->assertSame(ReportStatus::Resolved, $found->fresh()->status);
 
-        // 6. Laporan temuan yang selesai juga hilang dari katalog.
+        // 6. DEC-030 — laporan HILANG baru ditutup di titik ini: serah terima
+        //    sudah dikonfirmasi kedua pihak, jadi barangnya benar-benar kembali.
+        $this->assertSame(ReportStatus::Resolved, $lost->fresh()->status);
+        $this->assertSame('Sudah Ketemu', $lost->fresh()->statusLabel());
+
+        // 7. Keduanya hilang dari katalog.
         $this->getJson('/api/reports?type=found')->assertJsonPath('meta.total', 0);
+        $this->getJson('/api/reports?type=lost')->assertJsonPath('meta.total', 0);
     }
 
     public function test_form_laporan_temuan_menampilkan_panel_hubungkan_dan_pertanyaan_verifikasi(): void

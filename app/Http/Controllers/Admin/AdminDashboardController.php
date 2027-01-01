@@ -106,7 +106,7 @@ class AdminDashboardController extends Controller
         $code = $user->issueEmailOtp(15);
 
         try {
-            Mail::to($user->email)->send(new OtpCodeMail($user, $code, 'reset'));
+            app(\App\Services\OtpMailer::class)->send($user, $code, 'reset');
         } catch (\Throwable $e) {
             $user->forceFill([
                 'email_otp_hash' => null,

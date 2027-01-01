@@ -703,7 +703,7 @@
             <!-- Ingat saya & Lupa kata sandi -->
             <div class="auth-extras-row">
                 <label class="auth-remember-label">
-                    <input type="checkbox" name="remember" class="auth-remember-input" {{ old('remember') ? 'checked' : '' }}>
+                    <input type="checkbox" name="remember" value="1" class="auth-remember-input" {{ old('remember') ? 'checked' : '' }}>
                     <span>Ingat saya</span>
                 </label>
                 <button type="button" onclick="openUserForgotPasswordModal()" class="auth-forgot-link" style="background:none;border:none;padding:0;font-family:inherit;font-size:0.8rem;cursor:pointer;">
@@ -752,6 +752,10 @@
                        value="{{ old('nim') }}" 
                        class="auth-input" 
                        placeholder="Masukkan NIM (41520xxxxx)" 
+                       inputmode="numeric"
+                       pattern="[0-9]{6,20}"
+                       title="NIM berupa angka, 6–20 digit"
+                       required
                        autocomplete="off">
             </div>
 

@@ -806,6 +806,30 @@
                                 <span class="sidebar-item-label">Kategori Barang</span>
                             </div>
                         </a>
+
+                        <!-- Log Sistem (diagnosa produksi) -->
+                        <a href="#system-log" onclick="switchAdminTab('system-log')" id="nav-tab-system-log" class="sidebar-nav-item" title="Log Sistem &amp; Diagnosa">
+                            <div class="sidebar-item-left">
+                                <div class="sidebar-item-icon" style="position: relative;">
+                                    <i data-lucide="activity"></i>
+                                    <span class="sidebar-rail-notif-dot" id="sidebar-rail-syslog-dot"></span>
+                                </div>
+                                <span class="sidebar-item-label">Log Sistem</span>
+                            </div>
+                            <span id="sidebar-syslog-badge" class="sidebar-badge-counter sidebar-badge-notif" style="display: none;"></span>
+                        </a>
+
+                        <!-- Kode OTP Tertunda (jalan keluar saat email mati) -->
+                        <a href="#pending-otp" onclick="switchAdminTab('pending-otp')" id="nav-tab-pending-otp" class="sidebar-nav-item" title="Kode OTP Tertunda">
+                            <div class="sidebar-item-left">
+                                <div class="sidebar-item-icon" style="position: relative;">
+                                    <i data-lucide="key-round"></i>
+                                    <span class="sidebar-rail-notif-dot" id="sidebar-rail-otp-dot"></span>
+                                </div>
+                                <span class="sidebar-item-label">Kode OTP Tertunda</span>
+                            </div>
+                            <span id="sidebar-otp-badge" class="sidebar-badge-counter sidebar-badge-notif" style="display: none;"></span>
+                        </a>
                     </nav>
                 </div>
 

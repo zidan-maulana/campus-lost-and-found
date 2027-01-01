@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
+use App\Services\OtpMailer;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 
@@ -63,7 +64,8 @@ class PasswordResetOtpController extends Controller
         Cache::forget($this->attemptsKey($email));
 
         try {
-            Mail::to($user->email)->send(new OtpCodeMail($user, $code, 'reset'));
+            // Lewat OtpMailer (API HTTPS) — SMTP keluar ditegat hosting.
+            app(OtpMailer::class)->send($user, $code, 'reset');
         } catch (\Throwable $e) {
             DB::table('password_reset_tokens')->where('email', $email)->delete();
             Log::error('Gagal kirim email OTP reset kata sandi: '.$e->getMessage(), [

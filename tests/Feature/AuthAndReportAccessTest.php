@@ -54,6 +54,7 @@ class AuthAndReportAccessTest extends TestCase
 
         $response = $this->post('/register', [
             'name' => 'Civitas Baru',
+            'nim' => '415209999',
             'email' => 'civitas.baru@mercubuana.ac.id',
             'password' => 'password123',
             'password_confirmation' => 'password123',
@@ -62,6 +63,49 @@ class AuthAndReportAccessTest extends TestCase
 
         $this->assertDatabaseHas('users', ['email' => 'civitas.baru@mercubuana.ac.id', 'role' => 'user']);
         $response->assertRedirect(route('verification.notice'));
+    }
+
+    /**
+     * Aturan inti: satu mahasiswa hanya boleh punya satu akun.
+     *
+     * Sebelum ada unique index, cukup mengganti awalan email kampus untuk
+     * mendaftar ulang dengan NIM yang sama — sehingga satu orang bisa menumpuk
+     * banyak akun dan memakai tiap akun untuk klaim barang yang berbeda.
+     */
+    public function test_nim_yang_sudah_dipakai_ditolak_saat_daftar(): void
+    {
+        config(['findumb.campus_email_domains' => ['mercubuana.ac.id']]);
+
+        User::factory()->create(['nim' => '415208888', 'email' => 'pemilik.asli@mercubuana.ac.id']);
+
+        $response = $this->post('/register', [
+            'name' => 'Akun Kedua',
+            'nim' => '415208888',
+            'email' => 'akun.kedua@mercubuana.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        $response->assertSessionHasErrors('nim');
+        $this->assertDatabaseMissing('users', ['email' => 'akun.kedua@mercubuana.ac.id']);
+        $this->assertSame(1, User::where('nim', '415208888')->count());
+    }
+
+    public function test_nim_wajib_diisi_saat_daftar_lewat_web(): void
+    {
+        config(['findumb.campus_email_domains' => ['mercubuana.ac.id']]);
+
+        $response = $this->post('/register', [
+            'name' => 'Tanpa NIM',
+            'email' => 'tanpa.nim@mercubuana.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        $response->assertSessionHasErrors('nim');
+        $this->assertDatabaseMissing('users', ['email' => 'tanpa.nim@mercubuana.ac.id']);
     }
 
     public function test_akun_ditangguhkan_tidak_dapat_login(): void
@@ -130,5 +174,69 @@ class AuthAndReportAccessTest extends TestCase
         $user = User::factory()->create(['email_verified_at' => null]);
 
         $this->actingAs($user)->get('/my-reports')->assertRedirect(route('verification.notice'));
+    }
+
+    /**
+     * Regresi: 419 (token CSRF basi) pernah membuat pengguna mentok di layar
+     * "Page Expired" tanpa jalan keluar. Kasus tersering: pendaftaran sudah berhasil
+     * (sesi di-regenerate) lalu tombol ditekan ulang.
+     *
+     * Catatan: Laravel melewati pemeriksaan CSRF saat pengujian
+     * (`ValidateCsrfToken::runningUnitTests()`), jadi middleware-nya diganti dengan
+     * versi yang tetap memeriksa token — supaya jalur 419 benar-benar dieksekusi.
+     */
+    private function enforceCsrf(): void
+    {
+        $encrypter = $this->app['encrypter'];
+        $app = $this->app;
+
+        $this->app->bind(
+            \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class,
+            fn () => new class($app, $encrypter) extends \Illuminate\Foundation\Http\Middleware\ValidateCsrfToken
+            {
+                protected function runningUnitTests()
+                {
+                    return false;
+                }
+            },
+        );
+    }
+
+    public function test_token_csrf_basi_mengarahkan_pengguna_belum_verifikasi_ke_layar_otp(): void
+    {
+        $this->enforceCsrf();
+
+        $user = User::factory()->create(['email_verified_at' => null]);
+
+        $response = $this->actingAs($user)->post('/register', [
+            '_token' => 'token-basi',
+            'name' => 'Civitas',
+            'email' => $user->email,
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        // Tidak boleh berakhir sebagai 419 mentok — harus diarahkan ke verifikasi OTP.
+        $response->assertStatus(302);
+        $response->assertRedirect(route('verification.notice'));
+    }
+
+    public function test_token_csrf_basi_pada_tamu_dikembalikan_ke_form_bukan_page_expired(): void
+    {
+        $this->enforceCsrf();
+
+        $response = $this->post('/register', [
+            '_token' => 'token-basi',
+            'name' => 'Civitas',
+            'email' => 'tamu@mercubuana.ac.id',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'terms' => '1',
+        ]);
+
+        $response->assertStatus(302);
+        $response->assertRedirect(route('register'));
+        $response->assertSessionHasErrors('session');
     }
 }

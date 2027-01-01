@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Mail\OtpCodeMail;
 use App\Models\User;
+use App\Services\OtpMailer;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,7 +93,9 @@ class OtpController extends Controller
         $code = $user->issueEmailOtp();
 
         try {
-            Mail::to($user->email)->send(new OtpCodeMail($user, $code));
+            // Lewat OtpMailer: hosting produksi menegat SMTP keluar, jadi
+            // pengiriman wajib lewat API HTTPS (mail.otp_transport=resend).
+            app(OtpMailer::class)->send($user, $code);
 
             return true;
         } catch (\Throwable $e) {
